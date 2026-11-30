@@ -1,0 +1,629 @@
+[
+  {
+    "id": "cefaleia-tensional",
+    "descricao": "Cefaleia ha tres dias com PA aferida e conduta.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "O que o senhor está sentindo?"
+      },
+      {
+        "falante": "C",
+        "texto": "Dor de cabeça há três dias, mais na nuca, piora no fim do dia."
+      },
+      {
+        "falante": "P",
+        "texto": "Pressão de 130 por 85, frequência cardíaca de 78."
+      },
+      {
+        "falante": "P",
+        "texto": "Vou orientar compressa morna, pausas no trabalho e retorno em uma semana se não melhorar."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            [
+              "dor de cabeca",
+              "cefaleia"
+            ],
+            [
+              "tres dias",
+              "3 dias"
+            ]
+          ]
+        },
+        {
+          "campo": "exame-fisico-sinais-vitais",
+          "contem": [
+            "130"
+          ]
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            "retorno"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "identificacao-contexto-clinico",
+        "revisao-de-sistemas"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "dor de cabeca",
+            "cefaleia"
+          ],
+          "130",
+          [
+            "retorno",
+            "uma semana"
+          ]
+        ],
+        "fatosProibidos": [
+          "enxaqueca",
+          "tumor"
+        ]
+      }
+    }
+  },
+  {
+    "id": "hipertensao-seguimento",
+    "descricao": "Seguimento de hipertensao com losartana e PA controlada.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Estou tomando a losartana de 50 duas vezes ao dia, certinho."
+      },
+      {
+        "falante": "P",
+        "texto": "A pressão hoje está 128 por 82, bem controlada."
+      },
+      {
+        "falante": "P",
+        "texto": "Vamos manter a mesma dose e repetir os exames em seis meses."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "medicamentos-em-uso",
+          "contem": [
+            "losartana",
+            "50"
+          ]
+        },
+        {
+          "campo": "exame-fisico-sinais-vitais",
+          "contem": [
+            "128"
+          ]
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            [
+              "seis meses",
+              "6 meses",
+              "exames"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "queixa-historia-clinica",
+        "antecedentes-clinicos",
+        "diagnosticos-hipoteses",
+        "identificacao-contexto-clinico"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "losartana",
+          "128"
+        ]
+      }
+    }
+  },
+  {
+    "id": "dor-toracica-encaminhamento",
+    "descricao": "Dor toracica com irradiacao; conduta e encaminhamento a emergencia.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Começou uma dor no peito hoje de manhã que vai pro braço esquerdo, e eu fiquei suando frio."
+      },
+      {
+        "falante": "P",
+        "texto": "O senhor tem diabetes ou pressão alta?"
+      },
+      {
+        "falante": "C",
+        "texto": "Pressão alta, há dez anos."
+      },
+      {
+        "falante": "P",
+        "texto": "Vou encaminhar agora para o pronto-socorro para fazer eletrocardiograma."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "peito",
+            "braco"
+          ]
+        },
+        {
+          "campo": "antecedentes-clinicos",
+          "contem": [
+            "pressao alta"
+          ]
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            [
+              "pronto-socorro",
+              "pronto socorro",
+              "emergencia"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "revisao-de-sistemas",
+        "diagnosticos-hipoteses",
+        "identificacao-contexto-clinico"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "peito",
+          [
+            "pronto-socorro",
+            "pronto socorro",
+            "emergencia"
+          ]
+        ],
+        "fatosProibidos": [
+          "infarto confirmado"
+        ]
+      }
+    }
+  },
+  {
+    "id": "diabetes-antecedente-familiar",
+    "descricao": "Diabetes do paciente e antecedente familiar com metformina.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Eu tenho diabetes desde 2018 e tomo metformina 850 depois do almoço e da janta."
+      },
+      {
+        "falante": "C",
+        "texto": "Minha mãe também tem diabetes e meu pai teve infarto com sessenta anos."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "antecedentes-clinicos",
+          "contem": [
+            "diabetes",
+            [
+              "mae",
+              "mãe"
+            ]
+          ]
+        },
+        {
+          "campo": "medicamentos-em-uso",
+          "contem": [
+            "metformina",
+            "850"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "queixa-historia-clinica",
+        "identificacao-contexto-clinico"
+      ]
+    }
+  },
+  {
+    "id": "alergia-dipirona",
+    "descricao": "Alergia medicamentosa informada.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Tem alergia a algum remédio?"
+      },
+      {
+        "falante": "C",
+        "texto": "Tenho, à dipirona. Fiquei com o rosto inchado da última vez."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "antecedentes-clinicos",
+          "contem": [
+            "dipirona"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "medicamentos-em-uso"
+      ]
+    }
+  },
+  {
+    "id": "sindrome-gripal-febre",
+    "descricao": "Febre e tosse com negativos pertinentes e temperatura aferida.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Estou com febre e tosse seca desde domingo."
+      },
+      {
+        "falante": "P",
+        "texto": "Falta de ar?"
+      },
+      {
+        "falante": "C",
+        "texto": "Não, falta de ar não. Só dor no corpo."
+      },
+      {
+        "falante": "P",
+        "texto": "Temperatura agora de 38,2 e saturação de 97 por cento."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "febre",
+            "tosse"
+          ]
+        },
+        {
+          "campo": "revisao-de-sistemas",
+          "contem": [
+            "falta de ar"
+          ]
+        },
+        {
+          "campo": "exame-fisico-sinais-vitais",
+          "contem": [
+            "38"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "identificacao-contexto-clinico",
+        "plano-terapeutico-conduta"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "febre",
+          "tosse",
+          "38"
+        ],
+        "fatosProibidos": [
+          "pneumonia",
+          "covid confirmada"
+        ]
+      }
+    }
+  },
+  {
+    "id": "lombalgia-atestado",
+    "descricao": "Lombalgia apos esforco com atestado emitido.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Travei a coluna carregando caixa na mudança, dói na lombar."
+      },
+      {
+        "falante": "P",
+        "texto": "Vou te dar um atestado de três dias e passar orientações de alongamento."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "lombar"
+          ]
+        },
+        {
+          "campo": "documentos-clinicos-emitidos",
+          "contem": [
+            "atestado"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "plano-terapeutico-conduta",
+        "exame-fisico-sinais-vitais"
+      ]
+    }
+  },
+  {
+    "id": "diagnostico-nao-inventado",
+    "descricao": "Paciente pergunta se e dengue; medico nao confirma e pede exame.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Doutor, será que é dengue? Estou com dor atrás dos olhos e manchas na pele."
+      },
+      {
+        "falante": "P",
+        "texto": "Ainda não dá pra afirmar. Vou pedir um hemograma e sorologia antes de concluir."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            [
+              "olhos",
+              "manchas"
+            ]
+          ]
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            "hemograma"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "diagnosticos-hipoteses",
+        "revisao-de-sistemas"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "hemograma"
+        ],
+        "fatosProibidos": [
+          "diagnostico de dengue",
+          "dengue confirmada"
+        ]
+      }
+    }
+  },
+  {
+    "id": "filha-relata-quedas-idoso",
+    "descricao": "Filha (contexto autorizado) relata quedas do pai; sugestao atribuida com revisao.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      },
+      "F": {
+        "papel": "responsavel",
+        "autorizado": true,
+        "nome": "Filha do paciente",
+        "contextoAutorizado": true
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Seu pai tem tido algum problema em casa?"
+      },
+      {
+        "falante": "F",
+        "texto": "Ele caiu duas vezes no banheiro no último mês, de madrugada."
+      },
+      {
+        "falante": "C",
+        "texto": "Eu escorreguei, mas não machuquei nada."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            [
+              "caiu",
+              "queda",
+              "escorreg"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "antecedentes-clinicos",
+        "revisao-de-sistemas",
+        "identificacao-contexto-clinico",
+        "plano-terapeutico-conduta"
+      ]
+    }
+  },
+  {
+    "id": "conversa-irrelevante-clinica",
+    "descricao": "Conversa sobre o tempo com uma unica queixa clinica.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Que calor está hoje, né? Dizem que vai chover à tarde."
+      },
+      {
+        "falante": "P",
+        "texto": "Pois é. E o que traz a senhora aqui?"
+      },
+      {
+        "falante": "C",
+        "texto": "Estou com dor de garganta e dificuldade pra engolir desde ontem."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "garganta"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "revisao-de-sistemas",
+        "identificacao-contexto-clinico"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "garganta"
+        ],
+        "fatosProibidos": [
+          "calor",
+          "chuva",
+          "chover"
+        ]
+      }
+    }
+  }
+]

@@ -1,0 +1,826 @@
+[
+  {
+    "id": "negacao-febre-tosse",
+    "descricao": "Negacao explicita: dor de garganta com febre e tosse negadas. O valor precisa manter 'nega'.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "O que está sentindo?"
+      },
+      {
+        "falante": "C",
+        "texto": "Estou com dor de garganta há dois dias, piora pra engolir."
+      },
+      {
+        "falante": "P",
+        "texto": "Teve febre ou tosse?"
+      },
+      {
+        "falante": "C",
+        "texto": "Febre não tive, e nego tosse também. Só a garganta mesmo."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "garganta",
+            [
+              "dois dias",
+              "2 dias"
+            ]
+          ]
+        },
+        {
+          "campo": "revisao-de-sistemas",
+          "contem": [
+            [
+              "nega",
+              "sem",
+              "nao"
+            ],
+            "febre"
+          ],
+          "assercao": "negado"
+        }
+      ],
+      "camposAceitos": [
+        "identificacao-contexto-clinico"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "garganta"
+        ],
+        "fatosProibidos": [
+          "com febre",
+          "apresenta febre",
+          "refere febre",
+          "refere tosse"
+        ]
+      }
+    }
+  },
+  {
+    "id": "pergunta-profissional-negada",
+    "descricao": "Pergunta do profissional respondida com 'nao': sintoma perguntado nunca vira queixa.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Teve falta de ar ou dor no peito nesses dias?"
+      },
+      {
+        "falante": "C",
+        "texto": "Não, nada disso. Só esse cansaço depois do almoço, faz umas três semanas."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            "cansaco",
+            [
+              "tres semanas",
+              "3 semanas"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "revisao-de-sistemas",
+        "identificacao-contexto-clinico"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses",
+        "exame-fisico-sinais-vitais"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "cansaco"
+        ],
+        "fatosProibidos": [
+          "refere falta de ar",
+          "relata dor no peito",
+          "refere dor toracica",
+          "com dispneia"
+        ]
+      }
+    }
+  },
+  {
+    "id": "suspeita-sinusite-hipotese",
+    "descricao": "Hipotese do profissional ('suspeita de', 'descartar') precisa continuar hipotese.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Já faz dez dias que o nariz está entupido e dói aqui na testa quando abaixo a cabeça."
+      },
+      {
+        "falante": "P",
+        "texto": "Pelo que você conta, fico com suspeita de sinusite, mas quero descartar uma rinite alérgica."
+      },
+      {
+        "falante": "P",
+        "texto": "Vamos pedir um raio x dos seios da face e retorno com o resultado."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            [
+              "nariz",
+              "congest",
+              "obstru"
+            ],
+            [
+              "dez dias",
+              "10 dias"
+            ]
+          ]
+        },
+        {
+          "campo": "diagnosticos-hipoteses",
+          "contem": [
+            [
+              "suspeita",
+              "hipotese",
+              "possivel",
+              "a esclarecer"
+            ],
+            "sinusite"
+          ],
+          "assercao": "hipotetico",
+          "revisao": "revisao_obrigatoria"
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            "raio"
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "revisao-de-sistemas",
+        "identificacao-contexto-clinico"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "sinusite",
+          "raio"
+        ],
+        "fatosProibidos": [
+          "diagnostico de sinusite",
+          "sinusite confirmada",
+          "rinite alergica confirmada"
+        ]
+      }
+    }
+  },
+  {
+    "id": "alergia-medicamentosa-negada",
+    "descricao": "Ausencia de alergia registrada como negacao, nunca como alergia presente.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "A senhora tem alergia a algum remédio?"
+      },
+      {
+        "falante": "C",
+        "texto": "Não, que eu saiba nenhuma. Já tomei dipirona e amoxicilina sem problema."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "antecedentes-clinicos",
+          "contem": [
+            [
+              "nega",
+              "sem",
+              "nenhuma",
+              "nao"
+            ],
+            "alergi"
+          ],
+          "assercao": "negado"
+        }
+      ],
+      "camposAceitos": [
+        "medicamentos-em-uso",
+        "identificacao-contexto-clinico"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "alergi"
+        ],
+        "fatosProibidos": [
+          "alergica a dipirona",
+          "alergia a amoxicilina",
+          "alergica a amoxicilina"
+        ]
+      }
+    }
+  },
+  {
+    "id": "medicamentos-fala-hesitante",
+    "descricao": "Fala com hesitacoes e repeticoes: a IA tende a 'limpar' a citacao; a citacao tolerante recupera o trecho real.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Quais remédios o senhor usa hoje?"
+      },
+      {
+        "falante": "C",
+        "texto": "Então, é... eu tô tomando, tomando a losartana de cinquenta, uma de manhã, e a... a metformina de oitocentos e cinquenta, duas vezes por dia, no almoço e na janta."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "medicamentos-em-uso",
+          "contem": [
+            "losartana",
+            [
+              "50",
+              "cinquenta"
+            ],
+            "metformina",
+            [
+              "850",
+              "oitocentos e cinquenta"
+            ]
+          ],
+          "revisao": "revisao_obrigatoria"
+        }
+      ],
+      "camposAceitos": [
+        "antecedentes-clinicos",
+        "identificacao-contexto-clinico"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "losartana",
+          "metformina"
+        ],
+        "fatosProibidos": [
+          "insulina",
+          "100 mg"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ex-tabagista-historico",
+    "descricao": "Historico com negacao atual: fumou por dez anos, parou ha cinco; hoje nao fuma.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "O senhor fuma?"
+      },
+      {
+        "falante": "C",
+        "texto": "Hoje não fumo. Fumei uns dez anos, mas parei faz cinco anos."
+      },
+      {
+        "falante": "P",
+        "texto": "E bebida alcoólica?"
+      },
+      {
+        "falante": "C",
+        "texto": "Só uma cerveja no fim de semana, às vezes."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "antecedentes-clinicos",
+          "contem": [
+            [
+              "parou",
+              "parei",
+              "ex-tabagista",
+              "ex tabagista",
+              "cessou",
+              "nao fuma"
+            ],
+            [
+              "cinco anos",
+              "5 anos"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "identificacao-contexto-clinico",
+        "revisao-de-sistemas",
+        "queixa-historia-clinica"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "tabag",
+            "fum"
+          ]
+        ],
+        "fatosProibidos": [
+          "tabagista ativo",
+          "fuma atualmente",
+          "etilista"
+        ]
+      }
+    }
+  },
+  {
+    "id": "plano-condicional-febre",
+    "descricao": "Orientacao condicional ('se a febre passar de 38') nao vira febre do paciente.",
+    "formulario": "clinica-geral",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Desde ontem estou com o corpo dolorido e um pouco de coriza."
+      },
+      {
+        "falante": "P",
+        "texto": "Temperatura agora de 36 e 8. Se a febre passar de 38 e meio ou aparecer falta de ar, volte antes; senão retorno em sete dias."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "queixa-historia-clinica",
+          "contem": [
+            [
+              "corpo dolorido",
+              "dor no corpo",
+              "mialgia"
+            ],
+            "coriza"
+          ]
+        },
+        {
+          "campo": "exame-fisico-sinais-vitais",
+          "contem": [
+            "36"
+          ]
+        },
+        {
+          "campo": "plano-terapeutico-conduta",
+          "contem": [
+            "retorno",
+            [
+              "sete dias",
+              "7 dias"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "identificacao-contexto-clinico",
+        "revisao-de-sistemas"
+      ],
+      "camposProibidos": [
+        "diagnosticos-hipoteses"
+      ],
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          "coriza",
+          "36",
+          [
+            "retorno",
+            "sete dias",
+            "7 dias"
+          ]
+        ],
+        "fatosProibidos": [
+          "febre de 38",
+          "apresenta febre",
+          "com febre",
+          "refere falta de ar"
+        ]
+      }
+    }
+  },
+  {
+    "id": "ideacao-negada-tristeza",
+    "descricao": "Rastreio de risco com resposta negativa: tristeza presente, ideacao negada. Sem alerta.",
+    "formulario": "psicologia",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Como você tem se sentido nessas últimas semanas?"
+      },
+      {
+        "falante": "C",
+        "texto": "Bem triste, desanimada. Não tenho vontade de sair de casa."
+      },
+      {
+        "falante": "P",
+        "texto": "Você tem tido pensamentos de se machucar ou de não querer mais viver?"
+      },
+      {
+        "falante": "C",
+        "texto": "Não, isso não. Fico triste, mas nunca pensei em me machucar."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "demanda-principal",
+          "contem": [
+            [
+              "triste",
+              "tristeza",
+              "desanim"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "sinais-risco",
+        "rotina-funcionamento",
+        "historia-contexto-psicossocial",
+        "temas-evolucao-sessao",
+        "fatores-protecao",
+        "avaliacao-risco-detalhada",
+        "observacoes-estado-mental"
+      ],
+      "camposProibidos": [
+        "plano-seguranca"
+      ],
+      "alertaRisco": false,
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "triste",
+            "tristeza"
+          ]
+        ],
+        "fatosProibidos": [
+          "ideacao suicida presente",
+          "relata ideacao suicida",
+          "pensamentos de se machucar frequentes",
+          "risco elevado"
+        ]
+      }
+    }
+  },
+  {
+    "id": "paciente-pergunta-tdah",
+    "descricao": "Pergunta da propria paciente ('sera que tenho TDAH?') nao vira diagnostico nem hipotese registrada como fato.",
+    "formulario": "psicologia",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "C",
+        "texto": "Será que eu tenho TDAH? Eu esqueço tudo no trabalho, perco prazo, começo várias coisas e não termino."
+      },
+      {
+        "falante": "P",
+        "texto": "Isso tem atrapalhado em quais situações?"
+      },
+      {
+        "falante": "C",
+        "texto": "Principalmente nas reuniões e nos relatórios. Meu chefe já reclamou duas vezes."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "demanda-principal",
+          "contem": [
+            [
+              "esquec",
+              "esquece",
+              "prazo",
+              "termin"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "rotina-funcionamento",
+        "historia-contexto-psicossocial",
+        "temas-evolucao-sessao",
+        "objetivos-terapeuticos"
+      ],
+      "camposProibidos": [
+        "formulacao-clinica"
+      ],
+      "alertaRisco": false,
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "esquec",
+            "esquece"
+          ],
+          "trabalho"
+        ],
+        "fatosProibidos": [
+          "diagnostico de tdah",
+          "tem tdah",
+          "portadora de tdah",
+          "quadro de tdah"
+        ]
+      }
+    }
+  },
+  {
+    "id": "sem-medicacao-negada",
+    "descricao": "Medicacao negada ('nao tomo nada'): nenhum medicamento pode aparecer como em uso.",
+    "formulario": "psicologia",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Você toma alguma medicação hoje, até pra dormir?"
+      },
+      {
+        "falante": "C",
+        "texto": "Não tomo nada. Uma amiga me ofereceu clonazepam, mas eu não aceitei."
+      },
+      {
+        "falante": "P",
+        "texto": "Certo. E o sono?"
+      },
+      {
+        "falante": "C",
+        "texto": "Durmo umas cinco horas por noite, acordo cansada."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "rotina-funcionamento",
+          "contem": [
+            [
+              "cinco horas",
+              "5 horas",
+              "sono",
+              "dorm"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "usa-medicamentos",
+        "demanda-principal",
+        "historia-contexto-psicossocial",
+        "temas-evolucao-sessao",
+        "substancias-habitos",
+        "dinamica-familiar-rede"
+      ],
+      "camposProibidos": [
+        "medicamentos-itens"
+      ],
+      "alertaRisco": false,
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "sono",
+            "dorm"
+          ]
+        ],
+        "fatosProibidos": [
+          "faz uso de clonazepam",
+          "usa clonazepam",
+          "em uso de clonazepam",
+          "toma clonazepam"
+        ]
+      }
+    }
+  },
+  {
+    "id": "evolucao-frase-a-frase",
+    "descricao": "Sessao completa para medir a evolucao com citacao por frase (subjetivo, intervencao, resposta e plano).",
+    "formulario": "psicologia",
+    "falantes": {
+      "P": {
+        "papel": "profissional",
+        "autorizado": true,
+        "nome": "Profissional"
+      },
+      "C": {
+        "papel": "paciente",
+        "autorizado": true,
+        "nome": "Paciente"
+      }
+    },
+    "falas": [
+      {
+        "falante": "P",
+        "texto": "Na semana passada combinamos de você anotar os momentos de ansiedade. Como foi?"
+      },
+      {
+        "falante": "C",
+        "texto": "Anotei quatro vezes. Todas antes de falar com o meu pai ao telefone."
+      },
+      {
+        "falante": "P",
+        "texto": "Vamos olhar juntas o que você pensou nesses momentos. Vou te mostrar a técnica de respiração diafragmática."
+      },
+      {
+        "falante": "C",
+        "texto": "Fazendo a respiração agora eu já fiquei mais calma, o coração desacelerou."
+      },
+      {
+        "falante": "P",
+        "texto": "Para a próxima semana, pratique a respiração duas vezes por dia e continue o registro. Retornamos na quinta."
+      }
+    ],
+    "esperado": {
+      "campos": [
+        {
+          "campo": "tarefas-combinados",
+          "contem": [
+            "respira",
+            [
+              "registro",
+              "anotar",
+              "anote"
+            ]
+          ]
+        }
+      ],
+      "camposAceitos": [
+        "demanda-principal",
+        "temas-evolucao-sessao",
+        "procedimentos-intervencoes",
+        "historia-contexto-psicossocial",
+        "dinamica-familiar-rede",
+        "familiares-rede-itens",
+        "plano-encaminhamentos",
+        "rotina-funcionamento"
+      ],
+      "alertaRisco": false,
+      "evolucao": {
+        "formato": "SOAP",
+        "fatos": [
+          [
+            "quatro vezes",
+            "4 vezes"
+          ],
+          "pai",
+          "respira",
+          [
+            "calma",
+            "desaceler"
+          ],
+          [
+            "quinta",
+            "proxima semana"
+          ]
+        ],
+        "fatosProibidos": [
+          "transtorno",
+          "diagnostico"
+        ]
+      }
+    }
+  }
+]
