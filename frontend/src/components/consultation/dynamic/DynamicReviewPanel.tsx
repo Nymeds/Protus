@@ -1,159 +1,33 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { AlertTriangle, Bot, Check, CheckCircle2, Quote, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react'
-import type {
-  ClinicalDocumentKind,
-  ClinicalFormElement,
-  DynamicConsultationRuntime,
-  DynamicEvidence,
-  DynamicQuarantineItem,
-  DynamicReviewPayload,
-} from '@/types/forms'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, CornerDownLeft, Loader2, PencilLine, X } from 'lucide-react'
+import type { ClinicalDocumentKind, ClinicalFormElement } from '@/types/forms'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Kbd } from '@/components/ui/Kbd'
+import { PanelEmpty } from '@/components/ui/Panel'
 import { cn } from '@/components/shared/utils'
-import { safeSpeakerDisplayName } from './dynamic-voice-readiness'
+import {
+  ASSERTION_LABELS,
+  evidenceKey,
+  evidenceSpeaker,
+  formatClock,
+  quarantineSuggestedValue,
+  verificationLabel,
+  type FieldLocation,
+  type QuarantineReviewItem,
+  type ReviewItem,
+} from './review-model'
 
-interface FieldOption {
-  field: ClinicalFormElement
-  documentKind: ClinicalDocumentKind
-  label: string
-}
-
-function recordValue(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : null
-}
-
-function stringValue(value: unknown) {
-  return typeof value === 'string' ? value : undefined
-}
-
-function parseEvidence(value: unknown): DynamicEvidence[] {
-  if (!Array.isArray(value)) return []
-  return value.flatMap((candidate, index) => {
-    const evidence = recordValue(candidate)
-    const quote = stringValue(evidence?.quote)?.trim()
-    if (!evidence || !quote) return []
-    return [{
-      segmentId: stringValue(evidence.segmentId) || `evidencia-${index}`,
-      sequence: typeof evidence.sequence === 'number' ? evidence.sequence : index + 1,
-      quote,
-      speakerLabel: null,
-      speakerDisplayName: stringValue(evidence.speakerDisplayName) || null,
-      participantId: stringValue(evidence.participantId) || null,
-      startMs: typeof evidence.startMs === 'number' ? evidence.startMs : null,
-      endMs: typeof evidence.endMs === 'number' ? evidence.endMs : null,
-    }]
-  })
-}
-
-function parsePayload(item: DynamicQuarantineItem): DynamicReviewPayload {
-  let parsed: unknown = item.payload
-  try {
-    if (!parsed) parsed = JSON.parse(item.payloadJson || '{}')
-  } catch {
-    return {}
-  }
-
-  const outer = recordValue(parsed)
-  if (!outer) return {}
-  const nested = recordValue(outer.payload)
-  const source = nested ? { ...outer, ...nested } : outer
-  const documentKind = source.documentKind === 'compartilhavel' ||
-    source.documentKind === 'restrito'
-    ? source.documentKind
-    : undefined
-
-  return {
-    fieldId: stringValue(source.fieldId),
-    documentKind,
-    ...(Object.prototype.hasOwnProperty.call(source, 'value')
-      ? { value: source.value }
-      : {}),
-    valueJson: stringValue(source.valueJson),
-    uncertainty: stringValue(source.uncertainty) || null,
-    confidence: stringValue(source.confidence),
-    relevanceReason: stringValue(source.relevanceReason) || null,
-    summary: stringValue(source.summary) || null,
-    evidence: parseEvidence(source.evidence),
-    reviewStatus: stringValue(source.reviewStatus),
-    aiMode: stringValue(source.aiMode) as DynamicReviewPayload['aiMode'],
-    operation: stringValue(source.operation) as DynamicReviewPayload['operation'],
-    kind: stringValue(source.kind),
-    severity: stringValue(source.severity),
-  }
-}
-
-function formatEvidenceTime(milliseconds?: number | null) {
-  if (milliseconds == null) return ''
-  const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
-  const minutes = Math.floor(totalSeconds / 60)
-  const seconds = totalSeconds % 60
-  return `${minutes}:${String(seconds).padStart(2, '0')}`
-}
-
-function evidenceSource(evidence: DynamicEvidence) {
-  return safeSpeakerDisplayName(
-    evidence.speakerDisplayName,
-    evidence.participantId ? 'identificada' : 'nao_identificada'
-  )
-}
-
-function ReviewEvidence({
-  evidence,
-  relevanceReason,
-  summary,
-}: {
-  evidence: DynamicEvidence[]
-  relevanceReason?: string | null
-  summary?: string | null
-}) {
-  if (!evidence.length && !relevanceReason && !summary) return null
-  const sources = Array.from(new Set(evidence.map(evidenceSource)))
-
-  return (
-    <div className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50/80 p-2.5">
-      {summary ? (
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Resumo para revisão
-          </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate-700">{summary}</p>
-        </div>
-      ) : null}
-      {relevanceReason ? (
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-            Por que é clinicamente relevante
-          </p>
-          <p className="mt-0.5 text-[11px] leading-relaxed text-slate-700">
-            {relevanceReason}
-          </p>
-        </div>
-      ) : null}
-      {sources.length ? (
-        <p className="text-[10px] font-semibold text-slate-600">
-          {sources.length === 1 ? 'Fonte da fala' : 'Fontes das falas'}:{' '}
-          <span className="text-slate-800">{sources.join(', ')}</span>
-        </p>
-      ) : null}
-      {evidence.map((item) => (
-        <blockquote
-          key={`${item.segmentId}-${item.sequence}`}
-          className="border-l-2 border-blue-300 pl-2 text-[11px] leading-relaxed text-slate-650"
-        >
-          <Quote className="mr-1 inline h-3 w-3 text-blue-600" aria-hidden="true" />
-          “{item.quote}”
-          <span className="mt-0.5 block text-[9px] not-italic text-slate-500">
-            {evidenceSource(item)} · trecho {item.sequence}
-            {formatEvidenceTime(item.startMs) ? ` · ${formatEvidenceTime(item.startMs)}` : ''}
-          </span>
-        </blockquote>
-      ))}
-    </div>
-  )
+export interface ReviewActions {
+  onSelect: (key: string) => void
+  onMove: (delta: number) => void
+  onAccept: (item: ReviewItem) => void
+  onReject: (item: ReviewItem) => void
+  onEdit: (item: ReviewItem) => void
+  onRestore: (item: QuarantineReviewItem, fieldId: string, documentKind: ClinicalDocumentKind, value: unknown) => void
+  onCancelEdit: () => void
 }
 
 function toEditorValue(value: unknown) {
@@ -165,240 +39,305 @@ function parseEditorValue(field: ClinicalFormElement | undefined, value: string)
   if (!field) return value
   if (field.type === 'checkbox') return value === 'true'
   if (field.type === 'numero') return Number(value)
-  if (field.type === 'selecao_multipla' || field.type === 'grupo_repetivel') {
-    return JSON.parse(value)
-  }
+  if (field.type === 'selecao_multipla' || field.type === 'grupo_repetivel') return JSON.parse(value)
   return value
 }
 
-function QuarantineCard({
+function acceptLabel(item: ReviewItem) {
+  return item.type === 'quarantine' ? 'Aplicar ao campo' : 'Aceitar'
+}
+
+function rejectLabel(item: ReviewItem) {
+  if (item.type === 'field') return 'Rejeitar'
+  return item.risk ? 'Marcar como avaliado' : 'Descartar'
+}
+
+/** Editor para aplicar manualmente um item de quarentena a um campo. */
+function QuarantineRestoreEditor({
   item,
   fields,
   busy,
-  onDismiss,
   onRestore,
+  onCancel,
 }: {
-  item: DynamicQuarantineItem
-  fields: FieldOption[]
-  busy?: boolean
-  onDismiss: () => void
-  onRestore: (fieldId: string, documentKind: ClinicalDocumentKind, value: unknown) => void
+  item: QuarantineReviewItem
+  fields: FieldLocation[]
+  busy: boolean
+  onRestore: ReviewActions['onRestore']
+  onCancel: () => void
 }) {
-  const payload = useMemo(() => parsePayload(item), [item])
-  const initialOption = fields.find((option) => option.field.id === payload.fieldId && option.documentKind === payload.documentKind)
+  const suggestion = quarantineSuggestedValue(item.payload)
   const [target, setTarget] = useState(
-    initialOption ? `${initialOption.documentKind}:${initialOption.field.id}` : ''
+    item.location ? `${item.location.documentKind}:${item.location.field.id}` : ''
   )
-  const initialValue = payload.value !== undefined
-    ? payload.value
-    : payload.valueJson
-      ? (() => {
-          try { return JSON.parse(payload.valueJson) as unknown } catch { return payload.valueJson }
-        })()
-      : item.sourceText || ''
-  const [value, setValue] = useState(toEditorValue(initialValue))
-  const [parseError, setParseError] = useState<string | null>(null)
+  const [value, setValue] = useState(toEditorValue(suggestion.found ? suggestion.value : item.item.sourceText || ''))
+  const [error, setError] = useState<string | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const selected = fields.find((option) => `${option.documentKind}:${option.field.id}` === target)
-  const highRisk = item.kind === 'alerta_risco'
 
-  const restore = () => {
+  useEffect(() => {
+    textareaRef.current?.focus()
+  }, [])
+
+  const submit = () => {
     if (!selected) return
     try {
       const parsed = parseEditorValue(selected.field, value)
-      setParseError(null)
-      onRestore(selected.field.id, selected.documentKind, parsed)
+      setError(null)
+      onRestore(item, selected.field.id, selected.documentKind, parsed)
     } catch {
-      setParseError('Revise o formato do valor antes de restaurar.')
+      setError('Revise o formato do valor antes de aplicar.')
     }
   }
 
   return (
-    <article className={cn(
-      'rounded-xl border p-3',
-      highRisk ? 'border-red-300 bg-red-50' : 'border-slate-200 bg-white'
-    )}>
-      <div className="flex items-start gap-2">
-        {highRisk ? (
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-red-700" />
-        ) : (
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-        )}
-        <div className="min-w-0 flex-1">
-          <p className={cn('text-xs font-semibold', highRisk ? 'text-red-900' : 'text-slate-800')}>
-            {item.kind.replaceAll('_', ' ')}
-          </p>
-          <p className={cn('mt-1 text-[11px]', highRisk ? 'text-red-800' : 'text-slate-600')}>
-            {item.reason}
-          </p>
-          {item.sourceText ? (
-            <blockquote className="mt-2 border-l-2 border-amber-300 pl-2 text-[11px] italic text-slate-600">
-              <Quote className="mr-1 inline h-3 w-3" />“{item.sourceText}”
-            </blockquote>
-          ) : null}
-          {payload.uncertainty ? (
-            <p className="mt-2 text-[10px] text-amber-700">Dúvida da IA: {payload.uncertainty}</p>
-          ) : null}
-          <ReviewEvidence
-            evidence={payload.evidence || []}
-            relevanceReason={payload.relevanceReason}
-            summary={payload.summary}
-          />
-        </div>
+    <div
+      className="mt-2 space-y-2 rounded-control border border-line bg-surface p-2"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          onCancel()
+        } else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+          event.preventDefault()
+          submit()
+        }
+      }}
+    >
+      <label className="block">
+        <span className="text-2xs font-medium text-ink-secondary">Campo de destino</span>
+        <select
+          value={target}
+          onChange={(event) => setTarget(event.target.value)}
+          className="form-input mt-1 py-1.5 text-xs"
+        >
+          <option value="">Selecione o campo</option>
+          {fields.map((option) => (
+            <option key={`${option.documentKind}:${option.field.id}`} value={`${option.documentKind}:${option.field.id}`}>
+              {option.documentKind === 'restrito' ? 'Restrito' : 'Prontuário'} · {option.tab.label} · {option.field.label}
+            </option>
+          ))}
+        </select>
+      </label>
+      {selected?.field.type === 'checkbox' ? (
+        <select value={value} onChange={(event) => setValue(event.target.value)} className="form-input py-1.5 text-xs" aria-label="Valor revisado">
+          <option value="true">Sim</option>
+          <option value="false">Não</option>
+        </select>
+      ) : (
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          className="form-input min-h-20 resize-y text-xs leading-5"
+          aria-label="Valor revisado"
+          placeholder={selected?.field.type === 'grupo_repetivel' ? 'Lista em JSON' : 'Valor revisado'}
+        />
+      )}
+      {error ? <p className="text-2xs text-state-danger" role="alert">{error}</p> : null}
+      <div className="flex items-center gap-1.5">
+        <Button size="xs" variant="primary" onClick={submit} disabled={!selected || !value.trim() || busy}>
+          <CornerDownLeft className="h-3 w-3" aria-hidden="true" /> Aplicar como manual
+        </Button>
+        <Button size="xs" variant="ghost" onClick={onCancel}>Cancelar</Button>
+        <span className="ml-auto hidden text-2xs text-ink-muted xl:inline"><Kbd>Ctrl</Kbd> <Kbd>Enter</Kbd></span>
       </div>
+    </div>
+  )
+}
 
-      <details className="mt-3 rounded-lg border border-slate-200 bg-white/80 p-2">
-        <summary className="cursor-pointer text-[11px] font-semibold text-slate-700">Revisar e restaurar manualmente</summary>
-        <div className="mt-2 space-y-2">
-          <select value={target} onChange={(event) => setTarget(event.target.value)} className="form-input py-1.5 text-xs">
-            <option value="">Selecione o campo de destino</option>
-            {fields.map((option) => (
-              <option key={`${option.documentKind}:${option.field.id}`} value={`${option.documentKind}:${option.field.id}`}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          {selected?.field.type === 'checkbox' ? (
-            <select value={value} onChange={(event) => setValue(event.target.value)} className="form-input py-1.5 text-xs">
-              <option value="true">Sim</option>
-              <option value="false">Não</option>
-            </select>
-          ) : (
-            <textarea
-              value={value}
-              onChange={(event) => setValue(event.target.value)}
-              className="form-input min-h-20 text-xs"
-              placeholder={selected?.field.type === 'grupo_repetivel' ? 'Informe um array JSON válido' : 'Valor revisado'}
-            />
-          )}
-          {parseError ? <p className="text-[11px] text-red-700" role="alert">{parseError}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={restore} disabled={!selected || !value || busy}>
-              <RotateCcw className="h-3.5 w-3.5" /> Restaurar como manual
-            </Button>
-            <Button size="sm" onClick={onDismiss} disabled={busy}>
-              <Trash2 className="h-3.5 w-3.5" /> Descartar
-            </Button>
-          </div>
+function ReviewDetail({
+  item,
+  busy,
+  editing,
+  fields,
+  actions,
+}: {
+  item: ReviewItem
+  busy: boolean
+  editing: boolean
+  fields: FieldLocation[]
+  actions: ReviewActions
+}) {
+  const verification = item.type === 'field' ? verificationLabel(item.provenance.verification) : null
+  return (
+    <div className="mt-2 space-y-2">
+      {item.reason || item.uncertainty ? (
+        <div className="space-y-1 rounded-control border border-state-warn-line bg-state-warn-soft px-2 py-1.5 text-2xs leading-4 text-state-warn">
+          {item.reason ? <p>{item.reason}</p> : null}
+          {item.uncertainty ? <p><span className="font-semibold">Dúvida registrada:</span> {item.uncertainty}</p> : null}
         </div>
-      </details>
-    </article>
+      ) : null}
+
+      {item.evidence.length ? (
+        <div>
+          <p className="eyebrow mb-1">Origem na fala</p>
+          <ul className="space-y-1">
+            {item.evidence.map((evidence) => (
+              <li key={evidenceKey(evidence)} className="border-l-2 border-state-warn-line pl-2">
+                <p className="text-xs leading-5 text-ink">“{evidence.quote}”</p>
+                <p className="text-2xs text-ink-muted">
+                  {evidenceSpeaker(evidence)}
+                  {formatClock(evidence.startMs) ? <span className="font-mono"> · {formatClock(evidence.startMs)}</span> : null}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-2xs text-state-warn">Sem trecho de origem. Confira com atenção antes de aceitar.</p>
+      )}
+
+      {verification ? <Badge tone={verification.tone}>{verification.label}</Badge> : null}
+
+      {editing && item.type === 'quarantine' ? (
+        <QuarantineRestoreEditor
+          item={item}
+          fields={fields}
+          busy={busy}
+          onRestore={actions.onRestore}
+          onCancel={actions.onCancelEdit}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Button
+            size="xs"
+            variant="primary"
+            disabled={busy || !item.canAccept}
+            title={item.canAccept ? undefined : 'Sem campo ou valor para aplicar; use Editar.'}
+            onClick={(event) => { event.stopPropagation(); actions.onAccept(item) }}
+          >
+            {busy ? <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" /> : <Check className="h-3 w-3" aria-hidden="true" />}
+            {acceptLabel(item)} <Kbd className="ml-0.5 border-white/30 bg-white/10 text-white">A</Kbd>
+          </Button>
+          <Button size="xs" disabled={busy} onClick={(event) => { event.stopPropagation(); actions.onEdit(item) }}>
+            <PencilLine className="h-3 w-3" aria-hidden="true" /> Editar <Kbd className="ml-0.5">E</Kbd>
+          </Button>
+          <Button size="xs" disabled={busy} onClick={(event) => { event.stopPropagation(); actions.onReject(item) }}>
+            <X className="h-3 w-3" aria-hidden="true" /> {rejectLabel(item)} <Kbd className="ml-0.5">R</Kbd>
+          </Button>
+        </div>
+      )}
+    </div>
   )
 }
 
 export function DynamicReviewPanel({
-  runtime,
-  busy,
-  onDismiss,
-  onRestore,
-  onAcceptAiValue,
+  queue,
+  fields,
+  selectedKey,
+  editingKey,
+  busyKey,
+  confirmedCount,
+  actions,
 }: {
-  runtime: DynamicConsultationRuntime
-  busy?: boolean
-  onDismiss: (item: DynamicQuarantineItem) => void
-  onRestore: (
-    item: DynamicQuarantineItem,
-    fieldId: string,
-    documentKind: ClinicalDocumentKind,
-    value: unknown
-  ) => void
-  onAcceptAiValue: (
-    fieldId: string,
-    documentKind: ClinicalDocumentKind,
-    value: unknown
-  ) => void
+  queue: ReviewItem[]
+  fields: FieldLocation[]
+  selectedKey: string | null
+  editingKey: string | null
+  busyKey: string | null
+  confirmedCount: number
+  actions: ReviewActions
 }) {
-  const fields = useMemo<FieldOption[]>(
-    () => runtime.definition.documents.flatMap((document) =>
-      document.tabs.flatMap((tab) =>
-        tab.elements
-          .filter((field) => field.type !== 'titulo' && field.type !== 'divisor')
-          .map((field) => ({
-            field,
-            documentKind: document.kind,
-            label: `${document.label} · ${tab.label} · ${field.label}`,
-          }))
-      )
-    ),
-    [runtime.definition.documents]
-  )
-  const pending = runtime.quarantine.filter((item) => item.status === 'pendente')
-  const aiValues = runtime.documents.flatMap((document) =>
-    Object.entries(document.values)
-      .filter(([, field]) => field.source === 'ia' && field.reviewStatus !== 'confirmado')
-      .map(([fieldId, field]) => ({ documentKind: document.kind, fieldId, field }))
-  )
+  const listRef = useRef<HTMLUListElement>(null)
+  const blockingCount = useMemo(() => queue.filter((item) => item.blocking).length, [queue])
+
+  // Mantém o item selecionado visível ao navegar pelo teclado.
+  useEffect(() => {
+    if (!selectedKey || !listRef.current) return
+    const element = Array.from(listRef.current.querySelectorAll<HTMLElement>('[data-review-key]'))
+      .find((candidate) => candidate.dataset.reviewKey === selectedKey)
+    element?.scrollIntoView?.({ block: 'nearest' })
+  }, [selectedKey])
+
+  if (!queue.length) {
+    return (
+      <PanelEmpty
+        title="Nada aguardando revisão"
+        description={confirmedCount
+          ? `${confirmedCount} ${confirmedCount === 1 ? 'campo confirmado' : 'campos confirmados'} nesta consulta.`
+          : 'Os valores sugeridos a partir da conversa aparecem aqui para aceite, edição ou rejeição.'}
+      />
+    )
+  }
 
   return (
-    <div className="space-y-4 p-4">
-      <section>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Bot className="h-4 w-4 text-blue-600" />
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Campos da IA</h3>
-          </div>
-          <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">{aiValues.length}</span>
-        </div>
-        {aiValues.length ? (
-          <div className="space-y-2">
-            {aiValues.map(({ documentKind, fieldId, field }) => {
-              const definition = fields.find((option) => option.documentKind === documentKind && option.field.id === fieldId)
-              return (
-                <div key={`${documentKind}:${fieldId}`} className="rounded-lg border border-blue-200 bg-blue-50/50 p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate text-xs font-semibold text-blue-900">{definition?.field.label || fieldId}</p>
-                    <span className="text-[10px] font-medium text-blue-700">{field.reviewStatus.replaceAll('_', ' ')}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] text-blue-800">{typeof field.value === 'string' ? field.value : JSON.stringify(field.value)}</p>
-                  <Button
-                    size="sm"
-                    className="mt-2"
-                    disabled={busy}
-                    onClick={() => onAcceptAiValue(fieldId, documentKind, field.value)}
-                  >
-                    <Check className="h-3.5 w-3.5" /> Confirmar após revisão
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-slate-200 bg-white p-3 text-[11px] text-slate-500">
-            Nenhum campo preenchido pela IA aguarda revisão.
-          </div>
-        )}
-      </section>
-
-      <section>
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-amber-600" />
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Central de revisão</h3>
-          </div>
-          <span className={cn('rounded-full px-2 py-1 text-[10px] font-semibold', pending.length ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700')}>
-            {pending.length} pendentes
-          </span>
-        </div>
-        {pending.length ? (
-          <div className="space-y-2">
-            {pending.map((item) => (
-              <QuarantineCard
-                key={item.id}
-                item={item}
-                fields={fields}
-                busy={busy}
-                onDismiss={() => onDismiss(item)}
-                onRestore={(fieldId, documentKind, value) => onRestore(item, fieldId, documentKind, value)}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3">
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Nenhum item pendente
-            </p>
-          </div>
-        )}
-      </section>
+    <div className="flex min-h-full flex-col">
+      {blockingCount ? (
+        <p className="border-b border-line bg-state-warn-soft px-3 py-1.5 text-2xs text-state-warn">
+          {blockingCount} {blockingCount === 1 ? 'item impede' : 'itens impedem'} a finalização até serem resolvidos.
+        </p>
+      ) : null}
+      <ul
+        ref={listRef}
+        role="listbox"
+        aria-label="Fila de revisão"
+        aria-activedescendant={selectedKey ? `revisao-${selectedKey}` : undefined}
+        tabIndex={0}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault()
+            actions.onMove(event.key === 'ArrowDown' ? 1 : -1)
+          } else if (event.key === 'Enter') {
+            const item = queue.find((entry) => entry.key === selectedKey)
+            if (item) {
+              event.preventDefault()
+              actions.onEdit(item)
+            }
+          }
+        }}
+        className="divide-y divide-line focus-visible:ring-inset"
+      >
+        {queue.map((item) => {
+          const selected = item.key === selectedKey
+          return (
+            <li
+              key={item.key}
+              id={`revisao-${item.key}`}
+              data-review-key={item.key}
+              role="option"
+              aria-selected={selected}
+              onClick={() => actions.onSelect(item.key)}
+              className={cn(
+                'relative cursor-pointer px-3 py-2 transition-colors',
+                selected ? 'bg-primary-50/60' : 'hover:bg-surface-subtle'
+              )}
+            >
+              {selected ? <span className="absolute inset-y-0 left-0 w-0.5 bg-primary-600" aria-hidden="true" /> : null}
+              <div className="flex items-center gap-1.5">
+                <p className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">{item.title}</p>
+                {item.assertion && item.assertion !== 'afirmado' ? (
+                  <Badge tone={item.assertion === 'hipotetico' ? 'warn' : 'neutral'}>{ASSERTION_LABELS[item.assertion]}</Badge>
+                ) : null}
+                <Badge tone={item.tone}>{item.statusLabel}</Badge>
+              </div>
+              <p className="truncate text-2xs text-ink-muted">{item.context}</p>
+              {item.valueText ? (
+                <p className={cn('mt-1 text-xs leading-5 text-ink-secondary', !selected && 'line-clamp-2')}>
+                  {item.valueText}
+                </p>
+              ) : null}
+              {selected ? (
+                <ReviewDetail
+                  item={item}
+                  busy={busyKey === item.key}
+                  editing={editingKey === item.key}
+                  fields={fields}
+                  actions={actions}
+                />
+              ) : null}
+            </li>
+          )
+        })}
+      </ul>
+      <div className="mt-auto border-t border-line bg-surface-subtle px-3 py-2 text-2xs text-ink-muted">
+        <span className="mr-3 whitespace-nowrap"><Kbd>J</Kbd> <Kbd>K</Kbd> navegar</span>
+        <span className="mr-3 whitespace-nowrap"><Kbd>A</Kbd> aceitar</span>
+        <span className="mr-3 whitespace-nowrap"><Kbd>E</Kbd> editar</span>
+        <span className="mr-3 whitespace-nowrap"><Kbd>R</Kbd> rejeitar</span>
+        <span className="whitespace-nowrap"><Kbd>?</Kbd> atalhos</span>
+      </div>
     </div>
   )
 }

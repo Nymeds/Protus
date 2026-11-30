@@ -198,6 +198,13 @@ export interface DynamicReviewPayload {
   severity?: 'low' | 'medium' | 'high' | string
 }
 
+export type DynamicClinicalAssertion = 'afirmado' | 'negado' | 'hipotetico'
+
+export interface DynamicValueVerification {
+  status: 'sustentado' | 'reparado' | 'nao_verificado' | 'nao_sustentado' | string
+  reason?: string | null
+}
+
 export interface DynamicFieldValue {
   value: unknown
   source: 'manual' | 'ia' | string
@@ -208,6 +215,12 @@ export interface DynamicFieldValue {
   confidence: 'low' | 'medium' | 'high' | null
   uncertainty: string | null
   relevanceReason?: string | null
+  /** Asserção declarada pela IA para o valor (etapa 2). */
+  assertion?: DynamicClinicalAssertion | null
+  /** Resultado do verificador semântico, quando rodou. */
+  verification?: DynamicValueVerification | null
+  /** Motivo pelo qual o valor exige revisão, quando houver. */
+  reviewReason?: string | null
   history: Array<{
     id: string
     operation: string

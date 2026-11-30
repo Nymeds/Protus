@@ -1,7 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { CloudOff, Loader2, Mic, Radio, ShieldCheck, Sparkles, Square } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { CloudOff, Loader2, Mic, Radio, ShieldCheck, Square } from 'lucide-react'
 import { RecordingState, TranscriptionMode } from '@/hooks/useRealtimeTranscription'
 import { cn } from '../shared/utils'
 
@@ -9,13 +9,13 @@ interface Props {
   recordingState: RecordingState
   transcriptionMode: TranscriptionMode
   connectionError?: string | null
-  transcript: string
   isInterpreting?: boolean
   disabled?: boolean
   disabledReason?: string
   onPrepare?: () => void
   onStart: () => void
   onStop: () => void
+  className?: string
 }
 
 function formatDuration(totalSeconds: number) {
@@ -24,17 +24,21 @@ function formatDuration(totalSeconds: number) {
   return `${minutes}:${seconds}`
 }
 
+/**
+ * Controle de gravação da consulta. Fica no topo do painel de transcrição:
+ * botão de gravar/parar, tempo, modo de transcrição e pendências.
+ */
 export function RecordingBar({
   recordingState,
   transcriptionMode,
   connectionError,
-  transcript,
   isInterpreting,
   disabled,
   disabledReason,
   onPrepare,
   onStart,
   onStop,
+  className,
 }: Props) {
   const [elapsed, setElapsed] = useState(0)
   const startedAtRef = useRef<number | null>(null)
@@ -57,76 +61,82 @@ export function RecordingBar({
     return () => window.clearInterval(timer)
   }, [isRecording, recordingState])
 
-  const recentTranscript = useMemo(() => {
-    const normalized = transcript.trim()
-    if (normalized.length <= 700) return normalized
-    return `…${normalized.slice(-700)}`
-  }, [transcript])
+  const statusLabel = isRecording
+    ? 'Gravando'
+    : isProcessing
+      ? 'Processando áudio'
+      : startDisabled
+        ? 'Gravação bloqueada'
+        : 'Pronto para gravar'
+
+  const detail = connectionError
+    || (startDisabled
+      ? disabledReason || 'A gravação ainda não está liberada.'
+      : isRecording
+        ? transcriptionMode === 'local' ? 'Modo local: transcrição consolidada ao parar.' : 'Transcrição em tempo real.'
+        : isProcessing
+          ? 'Preservando o áudio e consolidando a transcrição.'
+          : 'O formulário é preenchido durante a conversa.')
 
   return (
-    <div className="shrink-0 border-t border-slate-200 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.08)]" role="region" aria-label="Gravação da consulta">
-      {(isRecording || isProcessing) && recentTranscript ? (
-        <div className="max-h-20 overflow-y-auto border-b border-slate-100 bg-slate-50 px-4 py-2 lg:px-5">
-          <p className="whitespace-pre-wrap text-xs leading-relaxed text-slate-600">{recentTranscript}</p>
-        </div>
-      ) : null}
-
-      <div className="flex min-h-16 flex-wrap items-center gap-3 px-3 py-2.5 sm:flex-nowrap lg:px-5">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className={cn('h-2 w-2 shrink-0 rounded-full', isRecording ? 'animate-pulse bg-red-500' : isProcessing ? 'bg-amber-500' : 'bg-slate-300')} />
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
-              <span className="font-semibold text-slate-900">
-                {isRecording
-                  ? `Gravando ${formatDuration(elapsed)}`
-                  : isProcessing
-                    ? 'Processando áudio'
-                    : startDisabled
-                      ? 'Gravação bloqueada'
-                      : 'Gravação pronta'}
-              </span>
-              {isRecording ? (
-                <span className={cn('inline-flex items-center gap-1 font-medium', transcriptionMode === 'local' ? 'text-amber-700' : 'text-emerald-700')}>
-                  {transcriptionMode === 'local' ? <CloudOff className="h-3.5 w-3.5" /> : <Radio className="h-3.5 w-3.5" />}
-                  {transcriptionMode === 'local' ? 'Modo local seguro' : 'Realtime conectado'}
-                </span>
-              ) : null}
-              {isInterpreting ? <span className="inline-flex items-center gap-1 text-primary-700"><Sparkles className="h-3.5 w-3.5" /> Preenchendo PEP</span> : null}
-            </div>
-            <p className="mt-0.5 truncate text-[11px] text-slate-500">
-              {connectionError || (startDisabled
-                ? disabledReason || 'A gravação ainda não está liberada.'
-                : isRecording ? 'Áudio preservado durante toda a sessão.' : 'Nenhuma gravação ativa.')}
-            </p>
-          </div>
-        </div>
-
-        {startDisabled && onPrepare ? (
-          <button
-            type="button"
-            onClick={onPrepare}
-            className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-900 transition-colors hover:border-amber-400 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            Registrar consentimentos
-          </button>
-        ) : null}
-
+    <div className={cn('border-b border-line bg-surface px-3 py-2.5', className)} role="region" aria-label="Gravação da consulta">
+      <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={isRecording ? onStop : isProcessing ? undefined : onStart}
           disabled={isProcessing || startDisabled}
           className={cn(
-            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white shadow-md transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
-            isRecording ? 'bg-red-600 hover:bg-red-700' : isProcessing || startDisabled ? 'cursor-not-allowed bg-slate-300' : 'bg-primary-600 hover:bg-primary-700'
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1',
+            isRecording
+              ? 'border-state-danger bg-state-danger text-white hover:brightness-95'
+              : isProcessing || startDisabled
+                ? 'cursor-not-allowed border-line bg-surface-sunken text-ink-muted'
+                : 'border-primary-600 bg-primary-600 text-white hover:bg-primary-700'
           )}
           aria-label={isRecording ? 'Parar gravação' : isProcessing ? 'Processando áudio' : startDisabled ? disabledReason || 'Gravação bloqueada' : 'Iniciar gravação'}
           title={isRecording ? 'Parar gravação' : startDisabled ? disabledReason || 'Gravação bloqueada' : 'Iniciar gravação'}
         >
-          {isProcessing ? <Loader2 className="h-5 w-5 animate-spin" /> : isRecording ? <Square className="h-4 w-4" fill="currentColor" /> : <Mic className="h-5 w-5" />}
+          {isProcessing
+            ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            : isRecording
+              ? <Square className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
+              : <Mic className="h-4 w-4" aria-hidden="true" />}
         </button>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2 text-sm">
+            {isRecording ? <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-state-danger" aria-hidden="true" /> : null}
+            <span className="font-medium text-ink">{statusLabel}</span>
+            {isRecording ? (
+              <span className="font-mono text-xs tabular-nums text-ink-secondary">{formatDuration(elapsed)}</span>
+            ) : null}
+            {isRecording ? (
+              <span
+                className={cn('ml-auto inline-flex items-center gap-1 text-2xs', transcriptionMode === 'local' ? 'text-state-warn' : 'text-state-ok')}
+                title={transcriptionMode === 'local' ? 'Modo local seguro' : 'Realtime conectado'}
+              >
+                {transcriptionMode === 'local' ? <CloudOff className="h-3 w-3" aria-hidden="true" /> : <Radio className="h-3 w-3" aria-hidden="true" />}
+                {transcriptionMode === 'local' ? 'Local' : 'Realtime'}
+              </span>
+            ) : null}
+          </div>
+          <p className="truncate text-2xs text-ink-muted" title={detail}>
+            {isInterpreting ? 'Atualizando o formulário com as falas recentes…' : detail}
+          </p>
+        </div>
       </div>
+
+      {startDisabled && onPrepare ? (
+        <button
+          type="button"
+          onClick={onPrepare}
+          className="mt-2 inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-control border border-state-warn-line bg-state-warn-soft px-3 text-xs font-medium text-state-warn transition-colors hover:brightness-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
+        >
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Registrar consentimentos
+        </button>
+      ) : null}
     </div>
   )
 }

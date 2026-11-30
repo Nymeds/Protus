@@ -14,7 +14,9 @@
     "db:push": "npm run db:push --workspace=backend",
     "db:studio": "npm run db:studio --workspace=backend",
     "eval": "npm run eval --workspace=backend --",
-    "eval:transcricao": "npm run eval:transcricao --workspace=backend --"
+    "eval:transcricao": "npm run eval:transcricao --workspace=backend --",
+    "test:e2e": "npm run test:e2e --workspace=frontend --",
+    "test:e2e:update": "npm run test:e2e:update --workspace=frontend --"
   },
   "engines": {
     "node": ">=20"

@@ -404,8 +404,6 @@ test('consulta dinâmica bloqueia áudio, audita consentimentos e separa os docu
 
   if (testInfo.project.name === 'mobile-390') {
     await page.getByRole('tab', { name: 'Formulário' }).click()
-  } else if (testInfo.project.name === 'tablet-1024') {
-    await page.getByRole('button', { name: 'Fechar assistente clínico' }).first().click()
   }
 
   await page.getByRole('textbox', { name: 'Demanda principal' }).fill('Ansiedade relatada na consulta.')
@@ -414,4 +412,64 @@ test('consulta dinâmica bloqueia áudio, audita consentimentos e separa os docu
   await page.getByRole('tab', { name: 'Registro restrito', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Hipóteses técnicas' })).toBeVisible()
   await expect(page.getByText('Conteúdo privativo do profissional, separado do prontuário compartilhável e de sua exportação.')).toBeVisible()
+})
+
+test('revisão rápida pelo teclado mostra a origem e aceita a sugestão', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name === 'mobile-390', 'Atalhos de teclado são para telas com teclado físico.')
+  const state = await mockDynamicConsultation(page, {
+    configureRuntime(runtime) {
+      runtime.conversation = {
+        transcript: 'Estou com ansiedade antes das provas.',
+        turns: [],
+        segments: [{
+          id: 'seg-1',
+          sequence: 1,
+          text: 'Estou com ansiedade antes das provas.',
+          speakerLabel: 'speaker_B',
+          speakerDisplayName: 'Paciente',
+          participantId: 'paciente',
+          participantRole: 'paciente',
+          participantAuthorized: true,
+          startMs: 12_000,
+          endMs: 15_000,
+        }],
+      }
+      runtime.documents[0].values['demanda-principal'] = {
+        value: 'Ansiedade antes das provas',
+        source: 'ia',
+        reviewStatus: 'nao_revisado',
+        evidence: [{
+          segmentId: 'seg-1',
+          sequence: 1,
+          quote: 'ansiedade antes das provas',
+          speakerLabel: 'speaker_B',
+          speakerDisplayName: 'Paciente',
+          participantId: 'paciente',
+          startMs: 12_000,
+          endMs: 15_000,
+        }],
+        revision: 1,
+        updatedAt: NOW,
+        confidence: 'high',
+        uncertainty: null,
+        history: [],
+      }
+    },
+  })
+  await page.goto('/consultations/consulta-dinamica')
+
+  await expect(page.getByRole('button', { name: 'Ver origem de Demanda principal na transcrição' })).toBeVisible()
+  await page.keyboard.press('j')
+
+  const selected = page.getByRole('option', { selected: true })
+  await expect(selected).toContainText('Demanda principal')
+  await expect(selected).toContainText('“ansiedade antes das provas”')
+
+  await page.keyboard.press('a')
+  await expect.poll(() => state.fieldPatches.length).toBe(1)
+  expect(state.fieldPatches[0]).toMatchObject({
+    documentKind: 'compartilhavel',
+    changes: [{ fieldId: 'demanda-principal', value: 'Ansiedade antes das provas' }],
+  })
+  await expect(page.getByText('Nada aguardando revisão')).toBeVisible()
 })

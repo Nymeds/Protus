@@ -6,7 +6,6 @@ import { RecordingBar } from './RecordingBar'
 const baseProps = {
   recordingState: 'idle' as const,
   transcriptionMode: 'none' as const,
-  transcript: '',
   onStart: vi.fn(),
   onStop: vi.fn(),
 }

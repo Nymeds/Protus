@@ -2,38 +2,24 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
-  Activity,
   AlertTriangle,
   ArrowLeft,
-  BrainCircuit,
   CheckCircle2,
-  ClipboardList,
-  CloudOff,
   CircleStop,
-  FileCheck2,
+  CloudOff,
   FileLock2,
   FileText,
-  HeartHandshake,
   History,
-  LayoutPanelLeft,
+  Keyboard,
   Loader2,
   LockKeyhole,
-  PanelRight,
-  Pill,
+  Play,
   RefreshCw,
-  Route,
   Save,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Users,
   X,
-  type LucideIcon,
 } from 'lucide-react'
 import type { Consultation } from '@/types'
 import type {
@@ -41,7 +27,6 @@ import type {
   ClinicalDocumentKind,
   DynamicConsentType,
   DynamicFormVersionPreview,
-  FormColorToken,
   DynamicGeneratedContent,
   DynamicGeneratedDocument,
   DynamicParticipant,
@@ -61,24 +46,36 @@ import { useSession } from '@/components/providers/SessionProvider'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/components/shared/utils'
 import { usePersistentState } from '@/hooks/usePersistentState'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
+import { REVIEW_SHORTCUTS, useReviewShortcuts, type ReviewShortcut } from '@/hooks/useReviewShortcuts'
+import { Badge, CountBadge } from '@/components/ui/Badge'
+import { Kbd } from '@/components/ui/Kbd'
+import { Panel, PanelBody } from '@/components/ui/Panel'
 import { RecordingBar } from '@/components/consultation/RecordingBar'
 import {
   ConsultationStartDialog,
   type ActiveConsultationStartConflict,
 } from './ConsultationStartDialog'
-import { DynamicTabRenderer } from './DynamicFieldRenderer'
+import { DynamicTabRenderer, dynamicFieldInputId } from './DynamicFieldRenderer'
 import {
   DynamicPreparationPanel,
   getDynamicRecordingBlockers,
   isDynamicRecordingReady,
 } from './DynamicPreparationPanel'
 import { DynamicReviewPanel } from './DynamicReviewPanel'
+import { TranscriptPanel } from './TranscriptPanel'
+import {
+  buildReviewQueue,
+  fieldLocationKey,
+  indexFormFields,
+  isEmptyFieldValue,
+  nextSelectionAfterResolve,
+  type QuarantineReviewItem,
+  type ReviewItem,
+} from './review-model'
 import { DynamicEvolutionPanel } from './DynamicEvolutionPanel'
 import { DynamicConversationHistoryModal } from './DynamicConversationHistoryModal'
-import {
-  dynamicQuarantineBlocksFinalization,
-  getDynamicAiVoiceReadiness,
-} from './dynamic-voice-readiness'
+import { getDynamicAiVoiceReadiness } from './dynamic-voice-readiness'
 import {
   createRealtimeInterpretationQueue,
   type RealtimeInterpretationQueue,
@@ -92,54 +89,67 @@ interface Props {
   consultation: Consultation
 }
 
-type AssistantSection = 'preparacao' | 'revisao' | 'medicamentos' | 'evolucao'
-type MobileView = 'formulario' | 'assistente'
+type SidePanelTab = 'transcricao' | 'revisao' | 'preparacao' | 'medicamentos' | 'evolucao'
+type MobileView = 'formulario' | 'painel'
 
-const ASSISTANT_SECTIONS: Array<{
-  id: AssistantSection
-  label: string
-  shortLabel: string
-}> = [
-  { id: 'preparacao', label: 'Consentimentos da consulta', shortLabel: 'Consentimentos' },
-  { id: 'revisao', label: 'Central de revisão', shortLabel: 'Revisão' },
-  { id: 'medicamentos', label: 'Referências de medicamentos', shortLabel: 'Medicamentos' },
-  { id: 'evolucao', label: 'SOAP, DAP ou BIRP', shortLabel: 'Evolução' },
+const SIDE_PANEL_TABS: Array<{ id: SidePanelTab; label: string; title: string }> = [
+  { id: 'transcricao', label: 'Transcrição', title: 'Transcrição da consulta' },
+  { id: 'revisao', label: 'Revisão', title: 'Fila de revisão das sugestões' },
+  { id: 'preparacao', label: 'Consentimentos', title: 'Consentimentos da consulta' },
+  { id: 'medicamentos', label: 'Medicamentos', title: 'Referências de medicamentos' },
+  { id: 'evolucao', label: 'Evolução', title: 'SOAP, DAP ou BIRP' },
 ]
 
-const STATUS_INFO: Record<string, { label: string; className: string }> = {
-  em_espera: { label: 'Em espera', className: 'border-blue-200 bg-blue-50 text-blue-700' },
-  scheduled: { label: 'Em espera', className: 'border-blue-200 bg-blue-50 text-blue-700' },
-  em_consulta: { label: 'Em consulta', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  active: { label: 'Em consulta', className: 'border-amber-200 bg-amber-50 text-amber-700' },
-  finalizado: { label: 'Finalizada', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
-  completed: { label: 'Finalizada', className: 'border-emerald-200 bg-emerald-50 text-emerald-700' },
+const STATUS_INFO: Record<string, { label: string; tone: 'info' | 'warn' | 'ok' }> = {
+  em_espera: { label: 'Em espera', tone: 'info' },
+  scheduled: { label: 'Em espera', tone: 'info' },
+  em_consulta: { label: 'Em consulta', tone: 'warn' },
+  active: { label: 'Em consulta', tone: 'warn' },
+  finalizado: { label: 'Finalizada', tone: 'ok' },
+  completed: { label: 'Finalizada', tone: 'ok' },
 }
 
-const TAB_NAV_STYLES: Record<FormColorToken, { active: string; icon: string }> = {
-  azul: { active: 'bg-blue-50 text-blue-900 ring-blue-100', icon: 'bg-blue-100 text-blue-700' },
-  verde: { active: 'bg-emerald-50 text-emerald-900 ring-emerald-100', icon: 'bg-emerald-100 text-emerald-700' },
-  amarelo: { active: 'bg-amber-50 text-amber-900 ring-amber-100', icon: 'bg-amber-100 text-amber-700' },
-  vermelho: { active: 'bg-red-50 text-red-900 ring-red-100', icon: 'bg-red-100 text-red-700' },
-  roxo: { active: 'bg-violet-50 text-violet-900 ring-violet-100', icon: 'bg-violet-100 text-violet-700' },
-  cinza: { active: 'bg-slate-100 text-slate-900 ring-slate-200', icon: 'bg-slate-200 text-slate-700' },
-  turquesa: { active: 'bg-cyan-50 text-cyan-900 ring-cyan-100', icon: 'bg-cyan-100 text-cyan-700' },
-  rosa: { active: 'bg-rose-50 text-rose-900 ring-rose-100', icon: 'bg-rose-100 text-rose-700' },
-}
+function ShortcutsDialog({ onClose }: { onClose: () => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    closeRef.current?.focus()
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' || event.key === '?') {
+        event.preventDefault()
+        onClose()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
 
-const FORM_TAB_ICONS: Record<string, LucideIcon> = {
-  Activity,
-  BrainCircuit,
-  ClipboardList,
-  FileCheck2,
-  HeartHandshake,
-  LockKeyhole,
-  Pill,
-  Route,
-  ShieldAlert,
-  ShieldCheck,
-  Target,
-  TrendingUp,
-  Users,
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-ink/40 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="atalhos-titulo"
+        className="w-full max-w-sm rounded-panel border border-line bg-surface p-4 shadow-overlay"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h2 id="atalhos-titulo" className="text-sm font-semibold text-ink">Atalhos da revisão</h2>
+          <Button ref={closeRef} size="icon-sm" variant="ghost" onClick={onClose} aria-label="Fechar atalhos">
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
+        <p className="mt-1 text-xs text-ink-muted">Funcionam fora dos campos de texto. Dentro de um campo, Esc volta para a fila.</p>
+        <dl className="mt-3 divide-y divide-line">
+          {REVIEW_SHORTCUTS.map((shortcut) => (
+            <div key={shortcut.label} className="flex items-center justify-between gap-3 py-1.5">
+              <dt className="text-xs text-ink-secondary">{shortcut.label}</dt>
+              <dd className="flex gap-1">{shortcut.keys.map((key) => <Kbd key={key}>{key}</Kbd>)}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  )
 }
 
 function isWaitingStatus(status: string) {
@@ -182,10 +192,6 @@ function parseActiveConsultationStartConflict(
         : null,
     },
   }
-}
-
-function isEmptyValue(value: unknown) {
-  return value == null || value === '' || (Array.isArray(value) && value.length === 0)
 }
 
 function DynamicVersionDialog({
@@ -318,10 +324,17 @@ export function DynamicConsultationView({ consultation }: Props) {
   const [startError, setStartError] = useState<string | null>(null)
   const [documentKind, setDocumentKind] = useState<ClinicalDocumentKind>('compartilhavel')
   const [activeTabId, setActiveTabId] = useState('')
-  const [assistantSection, setAssistantSection] = useState<AssistantSection>('preparacao')
-  const [assistantOpen, setAssistantOpen] = useState(false)
+  const [sideTab, setSideTab] = useState<SidePanelTab>('revisao')
   const [conversationHistoryOpen, setConversationHistoryOpen] = useState(false)
   const [mobileView, setMobileView] = useState<MobileView>('formulario')
+  const [selectedReviewKey, setSelectedReviewKey] = useState<string | null>(null)
+  const [editingReviewKey, setEditingReviewKey] = useState<string | null>(null)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const returnToReviewRef = useRef(false)
+  const reviewListRef = useRef<HTMLDivElement>(null)
+  const formScrollRef = useRef<HTMLDivElement>(null)
+  const isWide = useMediaQuery('(min-width: 1280px)')
+  const isMedium = useMediaQuery('(min-width: 768px)')
   const [working, setWorking] = useState<string | null>(null)
   const [lastError, setLastError] = useState<string | null>(null)
   const [adendumReason, setAdendumReason] = useState('')
@@ -488,13 +501,18 @@ export function DynamicConsultationView({ consultation }: Props) {
         : !hasTranscript
           ? 'Ainda não há falas transcritas para gerar a evolução.'
           : undefined
-  const displayTranscript = [committedTranscript, liveTranscript].filter(Boolean).join('\n')
+  // Falas já consolidadas no cliente que o runtime ainda não trouxe, mais a fala em curso.
+  const runtimeTranscript = runtime?.conversation.transcript?.trim() || ''
+  const committedText = committedTranscript.trim()
+  const unsyncedTranscript = committedText.startsWith(runtimeTranscript)
+    ? committedText.slice(runtimeTranscript.length).trim()
+    : ''
+  const pendingTranscript = [unsyncedTranscript, liveTranscript].filter(Boolean).join('\n')
   const status = STATUS_INFO[currentConsultation.status] || STATUS_INFO.em_espera
 
-  const openAssistantSection = (section: AssistantSection) => {
-    setAssistantSection(section)
-    setAssistantOpen(true)
-    setMobileView('assistente')
+  const openAssistantSection = (section: SidePanelTab) => {
+    setSideTab(section)
+    setMobileView('painel')
   }
 
   const activeDocument = runtime?.definition.documents.find((document) => document.kind === documentKind)
@@ -674,8 +692,7 @@ export function DynamicConsultationView({ consultation }: Props) {
       await dynamic.flushPending()
       const result = await dynamicConsultationApi.reinterpret(consultation.id)
       await refreshRuntime()
-      setAssistantSection('revisao')
-      setAssistantOpen(true)
+      openAssistantSection('revisao')
       setLastError(null)
       notify(
         'success',
@@ -713,11 +730,12 @@ export function DynamicConsultationView({ consultation }: Props) {
   const handleAcceptAiValue = async (
     fieldId: string,
     kind: ClinicalDocumentKind,
-    value: unknown
+    value: unknown,
+    label?: string
   ) => {
     if (isFinished && adendumReason.trim().length < 5) {
       notify('error', 'Informe o motivo do adendo', 'Consultas finalizadas não podem ser alteradas sem justificativa.')
-      return
+      return false
     }
     dynamic.updateField(kind, fieldId, value, {
       immediate: true,
@@ -725,7 +743,8 @@ export function DynamicConsultationView({ consultation }: Props) {
     })
     await dynamic.flushPending()
     await refreshRuntime()
-    notify('success', 'Valor confirmado', 'O valor agora tem proveniência manual e revisão profissional.')
+    notify('success', label ? `Aceito: ${label}` : 'Valor confirmado', 'Registrado como revisado pelo profissional.')
+    return true
   }
 
   const handleTranscriptVersionCreated = async (
@@ -772,7 +791,7 @@ export function DynamicConsultationView({ consultation }: Props) {
         error instanceof ApiError &&
         ['AUTHORIZED_SPEECH_REQUIRED', 'SPEAKER_CONFIRMATION_REQUIRED'].includes(error.code || '')
       ) {
-        setAssistantSection('evolucao')
+        setSideTab('evolucao')
         setLastError('Ainda não há falas elegíveis suficientes para gerar a evolução.')
         notify(
           'info',
@@ -953,12 +972,236 @@ export function DynamicConsultationView({ consultation }: Props) {
     }
   }
 
+  /* ---------------------------------------------------------------- */
+  /* Revisão: fila, seleção, ações e atalhos                           */
+  /* ---------------------------------------------------------------- */
+
+  const reviewQueue = useMemo(() => (runtime ? buildReviewQueue(runtime) : []), [runtime])
+  const fieldIndex = useMemo(
+    () => (runtime ? indexFormFields(runtime) : new Map<string, never>()),
+    [runtime]
+  )
+  const fieldOptions = useMemo(() => Array.from(fieldIndex.values()), [fieldIndex])
+  const selectedReview = reviewQueue.find((item) => item.key === selectedReviewKey) ?? null
+  const selectedLocation = selectedReview?.location ?? null
+  const selectedLocationKey = selectedLocation
+    ? fieldLocationKey(selectedLocation.documentKind, selectedLocation.field.id)
+    : null
+  const selectedTabId = selectedLocation?.tab.id ?? null
+  const confirmedCount = useMemo(
+    () => runtime?.documents.reduce(
+      (total, document) => total + Object.values(document.values)
+        .filter((value) => value.reviewStatus === 'confirmado' && !isEmptyFieldValue(value.value)).length,
+      0
+    ) ?? 0,
+    [runtime]
+  )
+  const quarantineByField = useMemo(() => {
+    const map = new Map<string, QuarantineReviewItem[]>()
+    for (const item of reviewQueue) {
+      if (item.type !== 'quarantine' || item.location?.documentKind !== documentKind) continue
+      const fieldId = item.location.field.id
+      map.set(fieldId, [...(map.get(fieldId) || []), item])
+    }
+    return map
+  }, [documentKind, reviewQueue])
+  const reviewBusyKey = working?.startsWith('review:')
+    ? working.slice('review:'.length)
+    : working?.startsWith('quarantine:')
+      ? `q:${working.slice('quarantine:'.length)}`
+      : null
+
+  // Item resolvido fora da fila (por edição direta, por exemplo): limpa a seleção.
+  useEffect(() => {
+    if (selectedReviewKey && !reviewQueue.some((item) => item.key === selectedReviewKey)) {
+      setSelectedReviewKey(null)
+      setEditingReviewKey(null)
+    }
+  }, [reviewQueue, selectedReviewKey])
+
+  // Selecionar um item leva o formulário ao campo correspondente.
+  useEffect(() => {
+    if (!selectedLocationKey || !selectedTabId) return
+    const kind = selectedLocationKey.split(':')[0] as ClinicalDocumentKind
+    setDocumentKind(kind)
+    setActiveTabId(selectedTabId)
+    const frame = window.requestAnimationFrame(() => {
+      const element = Array.from(formScrollRef.current?.querySelectorAll<HTMLElement>('[data-field-key]') || [])
+        .find((candidate) => candidate.dataset.fieldKey === selectedLocationKey)
+      element?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [selectedLocationKey, selectedTabId])
+
+  const selectReviewItem = useCallback((key: string | null) => {
+    setSelectedReviewKey(key)
+    setEditingReviewKey(null)
+  }, [])
+
+  const focusReviewList = () => {
+    window.requestAnimationFrame(() => {
+      reviewListRef.current?.querySelector<HTMLElement>('[role="listbox"]')?.focus()
+    })
+  }
+
+  const focusFieldInput = (kind: ClinicalDocumentKind, fieldId: string) => {
+    // Espera a troca de aba/documento renderizar antes de focar.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      const element = document.getElementById(dynamicFieldInputId(kind, fieldId))
+      if (!element) return
+      const focusable = element.matches('input, textarea, select')
+        ? element
+        : element.querySelector<HTMLElement>('input, textarea, select') || element
+      focusable.focus()
+      if (focusable instanceof HTMLTextAreaElement || (focusable instanceof HTMLInputElement && focusable.type === 'text')) {
+        const length = focusable.value.length
+        focusable.setSelectionRange(length, length)
+      }
+    }))
+  }
+
+  const runReviewAction = async (item: ReviewItem, action: () => Promise<boolean | void>) => {
+    const next = nextSelectionAfterResolve(reviewQueue, item.key)
+    try {
+      const done = await action()
+      if (done !== false) {
+        setSelectedReviewKey(next)
+        setEditingReviewKey(null)
+      }
+    } catch (error) {
+      reportError('Não foi possível concluir a revisão', error)
+    }
+  }
+
+  const acceptReviewItem = (item: ReviewItem) => {
+    if (working || !item.canAccept) return
+    if (item.type === 'field') {
+      void runReviewAction(item, async () => {
+        setWorking(`review:${item.key}`)
+        try {
+          return await handleAcceptAiValue(item.fieldId, item.documentKind, item.acceptValue, item.title)
+        } finally {
+          setWorking(null)
+        }
+      })
+      return
+    }
+    const location = item.location
+    if (!location) return
+    void runReviewAction(item, () => handleResolveQuarantine(item.item, 'restore', {
+      fieldId: location.field.id,
+      documentKind: location.documentKind,
+      value: item.acceptValue,
+    }))
+  }
+
+  const editReviewItem = (item: ReviewItem) => {
+    selectReviewItem(item.key)
+    if (item.type === 'quarantine') {
+      setEditingReviewKey(item.key)
+      openAssistantSection('revisao')
+      return
+    }
+    setDocumentKind(item.documentKind)
+    if (item.location) setActiveTabId(item.location.tab.id)
+    setMobileView('formulario')
+    returnToReviewRef.current = true
+    focusFieldInput(item.documentKind, item.fieldId)
+  }
+
+  const rejectReviewItem = (item: ReviewItem) => {
+    if (working) return
+    if (item.type === 'field') {
+      if (item.location?.field.required) {
+        notify('info', 'Campo obrigatório', 'Corrija o valor no campo em vez de rejeitar a sugestão.')
+        editReviewItem(item)
+        return
+      }
+      if (isFinished && adendumReason.trim().length < 5) {
+        notify('error', 'Informe o motivo do adendo', 'Consultas finalizadas não podem ser alteradas sem justificativa.')
+        return
+      }
+      void runReviewAction(item, async () => {
+        setWorking(`review:${item.key}`)
+        try {
+          dynamic.updateField(item.documentKind, item.fieldId, null, {
+            immediate: true,
+            reason: isFinished ? adendumReason.trim() : 'Sugestão rejeitada na revisão profissional',
+          })
+          await dynamic.flushPending()
+          await refreshRuntime()
+          notify('success', `Rejeitado: ${item.title}`, 'O campo ficou vazio e a decisão foi registrada no histórico.')
+        } finally {
+          setWorking(null)
+        }
+      })
+      return
+    }
+    void runReviewAction(item, async () => {
+      if (item.risk) {
+        const accepted = await confirm({
+          title: 'Marcar alerta como avaliado?',
+          description: 'O alerta sai da fila e continua registrado na trilha de revisão, com autor e data.',
+          confirmLabel: 'Marcar como avaliado',
+        })
+        if (!accepted) return false
+      }
+      await handleResolveQuarantine(item.item, 'dismiss')
+    })
+  }
+
+  const moveReviewSelection = (delta: number) => {
+    if (!reviewQueue.length) return
+    const index = reviewQueue.findIndex((item) => item.key === selectedReviewKey)
+    const nextIndex = index < 0
+      ? (delta > 0 ? 0 : reviewQueue.length - 1)
+      : Math.min(reviewQueue.length - 1, Math.max(0, index + delta))
+    selectReviewItem(reviewQueue[nextIndex].key)
+    if (sideTab !== 'revisao' && (isMedium || mobileView === 'painel')) setSideTab('revisao')
+  }
+
+  const handleShortcut = (shortcut: ReviewShortcut, event: KeyboardEvent) => {
+    if (shortcut === 'leave-field') {
+      if (!returnToReviewRef.current) return
+      event.preventDefault()
+      returnToReviewRef.current = false
+      if (event.target instanceof HTMLElement) event.target.blur()
+      openAssistantSection('revisao')
+      focusReviewList()
+      return
+    }
+    if (shortcut === 'help') {
+      event.preventDefault()
+      setShortcutsOpen((current) => !current)
+      return
+    }
+    if (!reviewQueue.length) return
+    event.preventDefault()
+    if (shortcut === 'next') return moveReviewSelection(1)
+    if (shortcut === 'previous') return moveReviewSelection(-1)
+    if (!selectedReview) {
+      selectReviewItem(reviewQueue[0].key)
+      return
+    }
+    if (shortcut === 'accept') acceptReviewItem(selectedReview)
+    else if (shortcut === 'reject') rejectReviewItem(selectedReview)
+    else if (shortcut === 'edit') editReviewItem(selectedReview)
+  }
+
+  useReviewShortcuts(Boolean(runtime) && !shortcutsOpen, handleShortcut)
+
+  const fieldReviewKey = (fieldId: string) => {
+    const fieldKey = `f:${documentKind}:${fieldId}`
+    if (reviewQueue.some((item) => item.key === fieldKey)) return fieldKey
+    return quarantineByField.get(fieldId)?.[0]?.key ?? null
+  }
+
   if (dynamic.isLoading) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-slate-100">
+      <div className="flex h-dvh items-center justify-center bg-canvas">
         <div className="text-center">
-          <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary-600" />
-          <p className="mt-2 text-sm text-slate-500">Preparando formulário dinâmico...</p>
+          <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary-600" />
+          <p className="mt-2 text-sm text-ink-muted">Carregando a consulta…</p>
         </div>
       </div>
     )
@@ -966,12 +1209,12 @@ export function DynamicConsultationView({ consultation }: Props) {
 
   if (dynamic.error || !runtime) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-slate-100 p-4">
-        <div className="w-full max-w-md rounded-xl border border-red-200 bg-white p-5 text-center shadow-sm">
-          <AlertTriangle className="mx-auto h-6 w-6 text-red-600" />
-          <h1 className="mt-2 text-base font-semibold text-slate-950">Formulário dinâmico indisponível</h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {dynamic.error instanceof Error ? dynamic.error.message : 'Não foi possível carregar o runtime desta consulta.'}
+      <div className="flex h-dvh items-center justify-center bg-canvas p-4">
+        <div className="w-full max-w-md rounded-panel border border-state-danger-line bg-surface p-5 text-center shadow-panel">
+          <AlertTriangle className="mx-auto h-5 w-5 text-state-danger" />
+          <h1 className="mt-2 text-base font-semibold text-ink">Formulário indisponível</h1>
+          <p className="mt-1 text-sm text-ink-secondary">
+            {dynamic.error instanceof Error ? dynamic.error.message : 'Não foi possível carregar esta consulta.'}
           </p>
           <Button className="mt-4" onClick={() => void dynamic.refetch()}>Tentar novamente</Button>
         </div>
@@ -980,41 +1223,45 @@ export function DynamicConsultationView({ consultation }: Props) {
   }
 
   const fieldEditingDisabled = isFinished && adendumReason.trim().length < 5
-  const pendingReviewCount = runtime.quarantine.filter(
-    (item) => item.status === 'pendente' && dynamicQuarantineBlocksFinalization(item)
-  ).length
+  const blockingReviewCount = reviewQueue.filter((item) => item.blocking).length
+  const visibleSideTabs = SIDE_PANEL_TABS.filter((tab) => tab.id !== 'transcricao' || !isWide)
+  const effectiveSideTab: SidePanelTab = isWide && sideTab === 'transcricao' ? 'revisao' : sideTab
 
-  const renderAssistant = () => (
-    <div className="flex h-full min-h-0 flex-col bg-slate-50">
-      <div className="border-b border-slate-200 bg-white p-2">
-        <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Ferramentas da consulta dinâmica">
-          {ASSISTANT_SECTIONS.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              role="tab"
-              aria-selected={assistantSection === section.id}
-              title={section.label}
-              onClick={() => setAssistantSection(section.id)}
-              className={cn(
-                'shrink-0 rounded-md px-2.5 py-2 text-[11px] font-semibold',
-                assistantSection === section.id
-                  ? 'bg-primary-50 text-primary-700'
-                  : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
-              )}
-            >
-              {section.shortLabel}
-              {section.id === 'revisao' && pendingReviewCount ? (
-                <span className="ml-1 rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] text-amber-800">
-                  {pendingReviewCount}
-                </span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto" role="tabpanel">
-        {assistantSection === 'preparacao' ? (
+  const recordingBar = isInProgress ? (
+    <RecordingBar
+      recordingState={recordingState}
+      transcriptionMode={transcriptionMode}
+      connectionError={connectionError}
+      isInterpreting={working === 'interpret' || isRealtimeInterpreting}
+      disabled={!recordingReady}
+      disabledReason={recordingBlockers.length
+        ? `Pendências para gravar: ${recordingBlockers.join(', ')}.`
+        : 'Registre os consentimentos antes de gravar.'}
+      onPrepare={() => openAssistantSection('preparacao')}
+      onStart={handleStartRecording}
+      onStop={handleStopRecording}
+      className={isWide ? undefined : 'border-b-0'}
+    />
+  ) : null
+
+  const transcriptPanel = (className?: string) => (
+    <TranscriptPanel
+      runtime={runtime}
+      liveText={pendingTranscript}
+      recordingControl={isWide ? recordingBar : null}
+      highlightedEvidence={selectedReview?.evidence || []}
+      highlightLabel={selectedReview && selectedReview.evidence.length ? selectedReview.title : null}
+      onOpenHistory={() => setConversationHistoryOpen(true)}
+      className={className}
+    />
+  )
+
+  const renderSideContent = () => {
+    switch (effectiveSideTab) {
+      case 'transcricao':
+        return transcriptPanel('h-full')
+      case 'preparacao':
+        return (
           <DynamicPreparationPanel
             runtime={runtime}
             busy={assistantBusy}
@@ -1022,19 +1269,9 @@ export function DynamicConsultationView({ consultation }: Props) {
             onAddParticipant={(data) => void handleAddParticipant(data)}
             onUpdateParticipant={(participantId, data) => void handleUpdateParticipant(participantId, data)}
           />
-        ) : assistantSection === 'revisao' ? (
-          <DynamicReviewPanel
-            runtime={runtime}
-            busy={assistantBusy}
-            onDismiss={(item) => void handleResolveQuarantine(item, 'dismiss')}
-            onRestore={(item, fieldId, kind, value) => void handleResolveQuarantine(
-              item,
-              'restore',
-              { fieldId, documentKind: kind, value }
-            )}
-            onAcceptAiValue={(fieldId, kind, value) => void handleAcceptAiValue(fieldId, kind, value)}
-          />
-        ) : assistantSection === 'medicamentos' ? (
+        )
+      case 'medicamentos':
+        return (
           <DynamicMedicationPanel
             references={runtime.medicationReferences}
             disabled={assistantBusy || isFinished}
@@ -1044,7 +1281,9 @@ export function DynamicConsultationView({ consultation }: Props) {
             onAccept={(reference) => handleMedicationReview(reference, 'accept')}
             onDismiss={(reference) => handleMedicationReview(reference, 'dismiss')}
           />
-        ) : (
+        )
+      case 'evolucao':
+        return (
           <DynamicEvolutionPanel
             runtime={runtime}
             busy={working?.startsWith('document:')}
@@ -1058,13 +1297,216 @@ export function DynamicConsultationView({ consultation }: Props) {
             onCreateManual={(content) => void handleCreateManualDocument(content)}
             onConfirm={(document, content) => void handleConfirmDocument(document, content)}
           />
-        )}
+        )
+      default:
+        return (
+          <div ref={reviewListRef} className="min-h-full">
+            <DynamicReviewPanel
+              queue={reviewQueue}
+              fields={fieldOptions}
+              selectedKey={selectedReviewKey}
+              editingKey={editingReviewKey}
+              busyKey={reviewBusyKey}
+              confirmedCount={confirmedCount}
+              actions={{
+                onSelect: selectReviewItem,
+                onMove: moveReviewSelection,
+                onAccept: acceptReviewItem,
+                onReject: rejectReviewItem,
+                onEdit: editReviewItem,
+                onCancelEdit: () => {
+                  setEditingReviewKey(null)
+                  focusReviewList()
+                },
+                onRestore: (item, fieldId, kind, value) => void runReviewAction(
+                  item,
+                  () => handleResolveQuarantine(item.item, 'restore', { fieldId, documentKind: kind, value })
+                ),
+              }}
+            />
+          </div>
+        )
+    }
+  }
+
+  const sidePanel = (
+    <Panel aria-label="Painel clínico" className={cn(isMedium ? 'w-[340px] shrink-0 border-l border-line xl:w-[372px]' : 'flex-1')}>
+      <div className="flex h-11 shrink-0 items-stretch overflow-x-auto border-b border-line px-1.5 scrollbar-thin" role="tablist" aria-label="Ferramentas da consulta">
+        {visibleSideTabs.map((tab) => {
+          const active = effectiveSideTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              title={tab.title}
+              onClick={() => setSideTab(tab.id)}
+              className={cn(
+                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium transition-colors',
+                active ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+              )}
+            >
+              {tab.label}
+              {tab.id === 'revisao' && reviewQueue.length ? (
+                <CountBadge value={reviewQueue.length} tone={blockingReviewCount ? 'warn' : 'info'} aria-hidden="true" />
+              ) : null}
+              {active ? <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary-600" aria-hidden="true" /> : null}
+            </button>
+          )
+        })}
       </div>
-    </div>
+      <div
+        role="tabpanel"
+        aria-label={visibleSideTabs.find((tab) => tab.id === effectiveSideTab)?.title}
+        className={cn(
+          'min-h-0 flex-1 scrollbar-thin',
+          effectiveSideTab === 'transcricao' ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain'
+        )}
+      >
+        {renderSideContent()}
+      </div>
+    </Panel>
+  )
+
+  const formPanel = (
+    <Panel aria-label="Formulário" className="flex-1 bg-canvas">
+      <div className="shrink-0 border-b border-line bg-surface">
+        <div className="flex min-h-11 items-center gap-2 px-3">
+          <div className="inline-flex rounded-control border border-line bg-surface-sunken p-0.5" role="tablist" aria-label="Documento clínico">
+            {(['compartilhavel', 'restrito'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                role="tab"
+                aria-selected={documentKind === kind}
+                aria-label={kind === 'restrito' ? 'Registro restrito' : 'Prontuário'}
+                onClick={() => setDocumentKind(kind)}
+                className={cn(
+                  'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium transition-colors',
+                  documentKind === kind
+                    ? cn('bg-surface shadow-panel', kind === 'restrito' ? 'text-state-restricted' : 'text-ink')
+                    : 'text-ink-muted hover:text-ink-secondary'
+                )}
+              >
+                {kind === 'restrito'
+                  ? <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+                  : <FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+                {kind === 'restrito'
+                  ? <><span className="sm:hidden">Restrito</span><span className="hidden sm:inline">Registro restrito</span></>
+                  : 'Prontuário'}
+              </button>
+            ))}
+          </div>
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              size="sm"
+              onClick={() => void handleInterpret()}
+              disabled={!canGenerateWithAi || working === 'interpret'}
+              title={aiBlockedReason || 'Reler a conversa inteira e atualizar as sugestões do formulário'}
+            >
+              {working === 'interpret'
+                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+              Atualizar com IA
+            </Button>
+          </div>
+        </div>
+        <nav className="flex gap-0.5 overflow-x-auto px-2 scrollbar-hide" aria-label="Abas do prontuário">
+          {activeDocument?.tabs.map((tab) => {
+            const requiredMissing = tab.elements.filter(
+              (field) => field.required && isEmptyFieldValue(dynamic.values[documentKind][field.id])
+            ).length
+            const pendingInTab = reviewQueue.filter(
+              (item) => item.location?.documentKind === documentKind && item.location.tab.id === tab.id
+            ).length
+            const active = activeTab?.id === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTabId(tab.id)}
+                aria-current={active ? 'page' : undefined}
+                title={requiredMissing ? `${requiredMissing} obrigatório(s) sem valor` : undefined}
+                className={cn(
+                  'relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-[13px] transition-colors',
+                  active ? 'font-medium text-ink' : 'text-ink-muted hover:text-ink-secondary'
+                )}
+              >
+                {tab.label}
+                {pendingInTab ? (
+                  <CountBadge value={pendingInTab} tone="info" title={`${pendingInTab} para revisar`} />
+                ) : requiredMissing ? (
+                  <CountBadge value={requiredMissing} tone="warn" title={`${requiredMissing} obrigatório(s) pendente(s)`} />
+                ) : null}
+                {active ? <span className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-primary-600" aria-hidden="true" /> : null}
+              </button>
+            )
+          })}
+        </nav>
+      </div>
+
+      <PanelBody ref={formScrollRef} className="px-3 pb-16 pt-3 sm:px-5 lg:pt-4">
+        <div className="mx-auto w-full max-w-[1100px]">
+          {documentKind === 'restrito' ? (
+            <div className="mb-3 flex items-start gap-2 rounded-panel border border-state-restricted-line bg-state-restricted-soft px-3 py-2">
+              <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-state-restricted" aria-hidden="true" />
+              <p className="text-xs text-state-restricted">
+                <span className="font-semibold">Registro clínico restrito.</span>{' '}
+                <span>Conteúdo privativo do profissional, separado do prontuário compartilhável e de sua exportação.</span>
+              </p>
+            </div>
+          ) : null}
+          {activeTab ? (
+            <section className="rounded-panel border border-line bg-surface px-4 py-3 shadow-panel sm:px-5">
+              <DynamicTabRenderer
+                tab={activeTab}
+                documentKind={documentKind}
+                values={dynamic.values[documentKind]}
+                metadata={runtimeDocument?.values || {}}
+                quarantineByField={quarantineByField}
+                selectedFieldId={selectedLocation?.documentKind === documentKind ? selectedLocation.field.id : null}
+                disabled={fieldEditingDisabled}
+                onChange={(fieldId, value) => dynamic.updateField(documentKind, fieldId, value, {
+                  reason: isFinished ? adendumReason.trim() : undefined,
+                })}
+                actions={{
+                  onSelectField: (fieldId) => {
+                    const key = fieldReviewKey(fieldId)
+                    if (key && key !== selectedReviewKey) selectReviewItem(key)
+                  },
+                  onShowOrigin: (fieldId) => {
+                    const key = fieldReviewKey(fieldId)
+                    if (key) selectReviewItem(key)
+                    if (!isWide) openAssistantSection('transcricao')
+                  },
+                  onAcceptField: (fieldId) => {
+                    const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
+                    if (item) acceptReviewItem(item)
+                  },
+                  onRejectField: (fieldId) => {
+                    const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
+                    if (item) rejectReviewItem(item)
+                  },
+                  onOpenQuarantine: (key) => {
+                    selectReviewItem(key)
+                    openAssistantSection('revisao')
+                  },
+                }}
+              />
+            </section>
+          ) : (
+            <div className="rounded-panel border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-ink-muted">
+              Nenhuma aba foi cadastrada neste documento.
+            </div>
+          )}
+        </div>
+      </PanelBody>
+    </Panel>
   )
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden bg-[#f6f8fb]">
+    <div className="flex h-dvh flex-col overflow-hidden bg-canvas">
       {isWaiting && startDialogOpen && startTermsPreferenceLoaded ? (
         <ConsultationStartDialog
           patientName={currentConsultation.patient?.name || 'Paciente'}
@@ -1106,387 +1548,189 @@ export function DynamicConsultationView({ consultation }: Props) {
         />
       ) : null}
 
-      <header className="z-20 shrink-0 border-b border-slate-200 bg-white px-3 py-3 shadow-sm lg:px-5">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
-          <Link
-            href={currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'}
-            onClick={(event) => {
-              event.preventDefault()
-              if (recordingState === 'processing') {
-                notify('info', 'Áudio em processamento', 'Aguarde a preservação do áudio antes de sair.')
-                return
-              }
-              const target = currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'
-              void (async () => {
-                if (recordingState === 'recording') await stopRecording()
-                await dynamic.flushPending()
-                router.push(target)
-              })().catch((error) => reportError('Não foi possível sair com segurança', error))
-            }}
-            className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Voltar ao paciente"
-          >
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
+      {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
 
-          <div className="hidden h-10 w-10 items-center justify-center rounded-xl bg-blue-50 font-bold text-blue-700 ring-1 ring-blue-100 sm:flex">
-            {currentConsultation.patient?.name?.charAt(0).toUpperCase() || 'P'}
-          </div>
+      <header className="z-20 flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2 sm:gap-3 sm:px-3">
+        <Link
+          href={currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'}
+          onClick={(event) => {
+            event.preventDefault()
+            if (recordingState === 'processing') {
+              notify('info', 'Áudio em processamento', 'Aguarde a preservação do áudio antes de sair.')
+              return
+            }
+            const target = currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'
+            void (async () => {
+              if (recordingState === 'recording') await stopRecording()
+              await dynamic.flushPending()
+              router.push(target)
+            })().catch((error) => reportError('Não foi possível sair com segurança', error))
+          }}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
+          aria-label="Voltar ao paciente"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </Link>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-base font-semibold text-slate-950">
-                {currentConsultation.patient?.name || 'Paciente'}
-              </h1>
-              <span className={cn('rounded-full border px-2 py-1 text-[11px] font-semibold', status.className)}>
-                {status.label}
-              </span>
-              {currentConsultation.patient?.allergies ? (
-                <span
-                  className="inline-flex max-w-[16rem] items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-700"
-                  title={`Alergias: ${currentConsultation.patient.allergies}`}
-                >
-                  <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
-                  <span className="truncate">Alergias: {currentConsultation.patient.allergies}</span>
-                </span>
-              ) : null}
-            </div>
-            <p className="mt-1 truncate text-xs text-slate-500">
-              {runtime.template.name} · versão {runtime.template.version} · {activeDocument?.label || 'Documento'}
-            </p>
-          </div>
-
-          <div className="col-span-2 flex w-full flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-2 sm:ml-auto sm:w-auto sm:border-0 sm:pt-0">
-            {/* Visivel em qualquer largura: em telas pequenas o texto fica curto. */}
-            <span className="inline-flex items-center gap-1 whitespace-nowrap text-[11px] text-slate-500" role="status" aria-live="polite">
-              {dynamic.saveState === 'error' ? (
-                <><CloudOff className="h-3.5 w-3.5 text-red-600" aria-hidden="true" /> Não salvo</>
-              ) : dynamic.saveState === 'saving' ? (
-                <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando</>
-              ) : dynamic.hasPendingChanges ? (
-                <><Save className="h-3.5 w-3.5" aria-hidden="true" /> <span className="sm:hidden">Pendente</span><span className="hidden sm:inline">Alterações pendentes</span></>
-              ) : dynamic.lastSavedAt ? (
-                <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
-              ) : (
-                <><ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Autosave<span className="hidden sm:inline"> ativo</span></>
-              )}
-            </span>
-
-            <Button size="icon" onClick={() => void dynamic.flushPending()} title="Salvar alterações agora" aria-label="Salvar alterações agora">
-              <Save className="h-4 w-4" />
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setConversationHistoryOpen(true)}
-              aria-label="Abrir histórico da conversa"
-            >
-              <History className="h-4 w-4" aria-hidden="true" />
-              Histórico
-            </Button>
-            <Button size="icon" onClick={() => void handleExport('compartilhavel')} title="Exportar prontuário compartilhável" aria-label="Exportar prontuário compartilhável">
-              <FileText className="h-4 w-4" />
-            </Button>
-            <Button size="icon" onClick={() => void handleExport('restrito')} title="Exportar registro restrito separadamente" aria-label="Exportar registro restrito separadamente">
-              <FileLock2 className="h-4 w-4" />
-            </Button>
-            <Button
-              size="icon"
-              className={cn(assistantOpen && 'border-primary-200 bg-primary-50 text-primary-700')}
-              onClick={() => {
-                setAssistantOpen((current) => !current)
-                setMobileView('assistente')
-              }}
-              aria-label="Alternar assistente clínico"
-              aria-pressed={assistantOpen}
-            >
-              <PanelRight className="h-4 w-4" />
-            </Button>
-            {isWaiting ? (
-              <Button
-                variant="primary"
-                onClick={() => {
-                  setStartConflict(null)
-                  setStartDialogOpen(true)
-                }}
-                aria-label="Iniciar consulta"
-              >
-                <LayoutPanelLeft className="h-4 w-4" />
-                <span className="hidden sm:inline">Iniciar consulta</span>
-              </Button>
-            ) : isInProgress ? (
-              <Button
-                size="sm"
-                variant="danger"
-                onClick={() => void handleOpenFinalization()}
-                disabled={working != null || recordingState === 'processing'}
-                title={recordingState === 'processing' ? 'Aguarde o processamento do áudio' : 'Preparar evolução e finalizar atendimento'}
-                aria-label="Finalizar atendimento"
-              >
-                <CircleStop className="h-4 w-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Finalizar atendimento</span>
-                <span className="sm:hidden">Finalizar</span>
-              </Button>
-            ) : isFinished ? (
-              <span className="inline-flex min-h-9 items-center gap-1.5 rounded-md bg-emerald-50 px-3 text-xs font-semibold text-emerald-700">
-                <CheckCircle2 className="h-4 w-4" /> Finalizada
-              </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 items-center gap-2">
+            <h1 className="truncate text-[15px] font-semibold text-ink">
+              {currentConsultation.patient?.name || 'Paciente'}
+            </h1>
+            <Badge tone={status.tone}>{status.label}</Badge>
+            {currentConsultation.patient?.allergies ? (
+              <Badge tone="danger" className="hidden max-w-[18rem] sm:inline-flex" title={`Alergias: ${currentConsultation.patient.allergies}`}>
+                <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span className="truncate">Alergias: {currentConsultation.patient.allergies}</span>
+              </Badge>
             ) : null}
           </div>
+          <p className="truncate text-2xs text-ink-muted">
+            {runtime.template.name} · versão {runtime.template.version}
+          </p>
         </div>
+
+        <span className="hidden items-center gap-1 whitespace-nowrap text-2xs text-ink-muted md:inline-flex" role="status" aria-live="polite">
+          {dynamic.saveState === 'error' ? (
+            <><CloudOff className="h-3.5 w-3.5 text-state-danger" aria-hidden="true" /> Não salvo</>
+          ) : dynamic.saveState === 'saving' ? (
+            <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando</>
+          ) : dynamic.hasPendingChanges ? (
+            <><Save className="h-3.5 w-3.5" aria-hidden="true" /> Alterações pendentes</>
+          ) : dynamic.lastSavedAt ? (
+            <><CheckCircle2 className="h-3.5 w-3.5 text-state-ok" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
+          ) : (
+            <><CheckCircle2 className="h-3.5 w-3.5 text-state-ok" aria-hidden="true" /> Salvamento automático</>
+          )}
+        </span>
+
+        <div className="flex shrink-0 items-center gap-0.5">
+          <Button size="icon-sm" variant="ghost" onClick={() => void dynamic.flushPending()} title="Salvar alterações agora" aria-label="Salvar alterações agora">
+            <Save className="h-4 w-4" />
+          </Button>
+          {!isWide ? (
+            <Button size="sm" variant="ghost" onClick={() => setConversationHistoryOpen(true)} aria-label="Abrir histórico da conversa">
+              <History className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden lg:inline">Histórico</span>
+            </Button>
+          ) : null}
+          <Button size="icon-sm" variant="ghost" className="hidden sm:inline-flex" onClick={() => void handleExport('compartilhavel')} title="Exportar prontuário compartilhável" aria-label="Exportar prontuário compartilhável">
+            <FileText className="h-4 w-4" />
+          </Button>
+          <Button size="icon-sm" variant="ghost" className="hidden sm:inline-flex" onClick={() => void handleExport('restrito')} title="Exportar registro restrito separadamente" aria-label="Exportar registro restrito separadamente">
+            <FileLock2 className="h-4 w-4" />
+          </Button>
+          <Button size="icon-sm" variant="ghost" className="hidden md:inline-flex" onClick={() => setShortcutsOpen(true)} title="Atalhos de teclado (?)" aria-label="Atalhos de teclado">
+            <Keyboard className="h-4 w-4" />
+          </Button>
+        </div>
+
+        {isWaiting ? (
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setStartConflict(null)
+              setStartDialogOpen(true)
+            }}
+            aria-label="Iniciar consulta"
+          >
+            <Play className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Iniciar consulta</span>
+          </Button>
+        ) : isInProgress ? (
+          <Button
+            size="sm"
+            variant="danger"
+            onClick={() => void handleOpenFinalization()}
+            disabled={working != null || recordingState === 'processing'}
+            title={recordingState === 'processing' ? 'Aguarde o processamento do áudio' : 'Preparar evolução e finalizar atendimento'}
+            aria-label="Finalizar atendimento"
+          >
+            <CircleStop className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Finalizar atendimento</span>
+            <span className="sm:hidden">Finalizar</span>
+          </Button>
+        ) : isFinished ? (
+          <Badge tone="ok" className="h-8 px-2.5 text-xs">
+            <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Finalizada
+          </Badge>
+        ) : null}
       </header>
 
       {runtime.template.newVersionAvailable && runtime.canChangeForm ? (
-        <div className="shrink-0 border-b border-blue-200 bg-blue-50 px-4 py-2.5">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-blue-900">
-              Nova versão {runtime.template.latestVersion} disponível. Esta consulta permanece na versão {runtime.template.version} até você escolher trocar.
-            </p>
-            <Button size="sm" onClick={() => void handlePreviewLatestVersion()} disabled={versionBusy}>
-              {versionBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-              Avaliar nova versão
-            </Button>
-          </div>
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-state-info-line bg-state-info-soft px-3 py-1.5">
+          <p className="text-xs text-state-info">
+            Nova versão {runtime.template.latestVersion} do formulário disponível. Esta consulta segue na versão {runtime.template.version} até você trocar.
+          </p>
+          <Button size="xs" onClick={() => void handlePreviewLatestVersion()} disabled={versionBusy}>
+            {versionBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <RefreshCw className="h-3 w-3" />}
+            Avaliar nova versão
+          </Button>
         </div>
       ) : null}
 
       {isWaiting ? (
-        <div className="shrink-0 border-b border-amber-200/80 bg-amber-50/80 px-4 py-2.5 text-xs text-amber-900">
-          <div className="mx-auto flex max-w-[1440px] items-center gap-2">
-            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600" />
-            A consulta pode ser preparada agora. Inicie o atendimento para gravar, gerar evolução ou finalizar.
-          </div>
+        <div className="flex shrink-0 items-center gap-2 border-b border-state-warn-line bg-state-warn-soft px-3 py-1.5 text-xs text-state-warn">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          A consulta pode ser preparada agora. Inicie o atendimento para gravar, gerar evolução ou finalizar.
         </div>
       ) : null}
 
       {isFinished ? (
-        <div className="shrink-0 border-b border-violet-200 bg-violet-50 px-4 py-3">
-          <div className="mx-auto flex max-w-7xl flex-col gap-2 sm:flex-row sm:items-center">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-violet-900">Consulta finalizada: alterações viram adendos</p>
-              <p className="mt-0.5 text-[11px] text-violet-700">Informe o motivo antes de editar qualquer campo.</p>
-            </div>
-            <input
-              value={adendumReason}
-              onChange={(event) => setAdendumReason(event.target.value)}
-              maxLength={2000}
-              placeholder="Motivo do adendo"
-              className="form-input w-full text-xs sm:w-80"
-              aria-label="Motivo do adendo"
-            />
-          </div>
+        <div className="flex shrink-0 flex-col gap-2 border-b border-state-restricted-line bg-state-restricted-soft px-3 py-2 sm:flex-row sm:items-center">
+          <p className="min-w-0 flex-1 text-xs text-state-restricted">
+            <span className="font-semibold">Consulta finalizada: alterações viram adendos.</span> Informe o motivo antes de editar qualquer campo.
+          </p>
+          <input
+            value={adendumReason}
+            onChange={(event) => setAdendumReason(event.target.value)}
+            maxLength={2000}
+            placeholder="Motivo do adendo"
+            className="form-input h-8 w-full py-1 text-xs sm:w-80"
+            aria-label="Motivo do adendo"
+          />
         </div>
       ) : null}
 
       {lastError || dynamic.saveError ? (
-        <div className="shrink-0 border-b border-red-200 bg-red-50 px-4 py-2" role="alert">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <p className="text-xs text-red-800">{dynamic.saveError || lastError}</p>
-            {dynamic.saveError ? <Button size="sm" onClick={() => void dynamic.retryPending()}>Tentar salvar</Button> : null}
-          </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-state-danger-line bg-state-danger-soft px-3 py-1.5" role="alert">
+          <p className="text-xs text-state-danger">{dynamic.saveError || lastError}</p>
+          {dynamic.saveError ? <Button size="xs" onClick={() => void dynamic.retryPending()}>Tentar salvar</Button> : null}
         </div>
       ) : null}
 
-      <div className="flex shrink-0 border-b border-slate-200 bg-white p-1 md:hidden" role="tablist" aria-label="Área da consulta">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileView === 'formulario'}
-          onClick={() => setMobileView('formulario')}
-          className={cn('flex-1 rounded-md px-2 py-2 text-xs font-semibold', mobileView === 'formulario' ? 'bg-primary-50 text-primary-700' : 'text-slate-500')}
-        >
-          Formulário
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileView === 'assistente'}
-          onClick={() => setMobileView('assistente')}
-          className={cn('flex-1 rounded-md px-2 py-2 text-xs font-semibold', mobileView === 'assistente' ? 'bg-primary-50 text-primary-700' : 'text-slate-500')}
-        >
-          Assistente {pendingReviewCount ? `(${pendingReviewCount})` : ''}
-        </button>
-      </div>
+      {!isWide && recordingBar ? <div className="shrink-0 border-b border-line">{recordingBar}</div> : null}
+
+      {!isMedium ? (
+        <div className="flex shrink-0 gap-1 border-b border-line bg-surface p-1" role="tablist" aria-label="Área da consulta">
+          {([
+            { id: 'formulario', label: 'Formulário' },
+            { id: 'painel', label: 'Painel clínico' },
+          ] as const).map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              role="tab"
+              aria-selected={mobileView === view.id}
+              onClick={() => setMobileView(view.id)}
+              className={cn(
+                'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-control text-xs font-medium',
+                mobileView === view.id ? 'bg-surface-sunken text-ink' : 'text-ink-muted'
+              )}
+            >
+              {view.label}
+              {view.id === 'painel' && reviewQueue.length ? <CountBadge value={reviewQueue.length} tone="info" aria-hidden="true" /> : null}
+            </button>
+          ))}
+        </div>
+      ) : null}
 
       <div className="flex min-h-0 flex-1">
-        <aside className="hidden w-[15.5rem] shrink-0 overflow-y-scroll overscroll-contain border-r border-slate-200/80 bg-white/80 [scrollbar-gutter:stable] md:block">
-          <div className="sticky top-0 z-10 border-b border-slate-100 bg-white/95 px-4 py-4 backdrop-blur">
-            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Navegação do prontuário</p>
-          </div>
-          <nav className="space-y-1 p-3" aria-label="Abas do prontuário">
-            {activeDocument?.tabs.map((tab) => {
-              const requiredMissing = tab.elements.filter(
-                (field) => field.required && isEmptyValue(dynamic.values[documentKind][field.id])
-              ).length
-              const tabTheme = TAB_NAV_STYLES[tab.color]
-              const TabIcon = FORM_TAB_ICONS[tab.icon] || LayoutPanelLeft
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTabId(tab.id)}
-                  className={cn(
-                    'group flex w-full items-center gap-2.5 rounded-xl px-3 py-3 text-left text-sm font-medium transition-all',
-                    activeTab?.id === tab.id
-                      ? cn('shadow-sm ring-1', tabTheme.active)
-                      : 'text-slate-600 hover:bg-white hover:text-slate-950 hover:shadow-sm'
-                  )}
-                  aria-current={activeTab?.id === tab.id ? 'page' : undefined}
-                >
-                  <span className={cn(
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-colors',
-                    activeTab?.id === tab.id ? tabTheme.icon : 'bg-white text-slate-400 ring-slate-200 group-hover:text-slate-600'
-                  )}>
-                    <TabIcon className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <span className="min-w-0 flex-1 leading-snug">{tab.label}</span>
-                  {requiredMissing ? (
-                    <span
-                      className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-100 px-1.5 text-[9px] font-bold text-amber-700"
-                      title={`${requiredMissing} campo(s) obrigatório(s) pendente(s)`}
-                      aria-label={`${requiredMissing} campo(s) obrigatório(s) pendente(s)`}
-                    >
-                      {requiredMissing}
-                    </span>
-                  ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" aria-label="Campos obrigatórios preenchidos" />
-                  )}
-                </button>
-              )
-            })}
-          </nav>
-        </aside>
-
-        <main className={cn(
-          'min-h-0 min-w-0 flex-1 touch-pan-y overflow-y-scroll overscroll-contain bg-slate-50 [scrollbar-gutter:stable]',
-          mobileView === 'formulario' ? 'block' : 'hidden md:block'
-        )}>
-          <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-white px-3 py-3 lg:px-6">
-            <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-2">
-              <div className="grid grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="tablist" aria-label="Documento clínico">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={documentKind === 'compartilhavel'}
-                  onClick={() => setDocumentKind('compartilhavel')}
-                  className={cn('rounded-lg px-3 py-2 text-xs font-semibold transition-all', documentKind === 'compartilhavel' ? 'bg-white text-primary-700 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-500 hover:text-slate-700')}
-                >
-                  <FileText className="mr-1 inline h-3.5 w-3.5" /> Prontuário
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={documentKind === 'restrito'}
-                  onClick={() => setDocumentKind('restrito')}
-                  className={cn('rounded-lg px-3 py-2 text-xs font-semibold transition-all', documentKind === 'restrito' ? 'bg-white text-violet-700 shadow-sm ring-1 ring-slate-200/70' : 'text-slate-500 hover:text-slate-700')}
-                >
-                  <LockKeyhole className="mr-1 inline h-3.5 w-3.5" /> Registro restrito
-                </button>
-              </div>
-
-              <div className="ml-auto flex items-center gap-2">
-                <Button
-                  size="sm"
-                  onClick={() => void handleInterpret()}
-                  disabled={!canGenerateWithAi || working === 'interpret'}
-                  title={aiBlockedReason || 'Consolidar o preenchimento atual do PEP'}
-                >
-                  {working === 'interpret' ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                  Atualizar com IA
-                </Button>
-              </div>
-            </div>
-
-            <div className="mx-auto mt-2 flex max-w-[1440px] gap-1 overflow-x-auto pb-1 md:hidden" role="tablist" aria-label="Abas do documento">
-              {activeDocument?.tabs.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab?.id === tab.id}
-                  onClick={() => setActiveTabId(tab.id)}
-                  className={cn(
-                    'shrink-0 rounded-md px-3 py-2 text-xs font-medium',
-                    activeTab?.id === tab.id ? 'bg-primary-50 text-primary-700' : 'bg-slate-50 text-slate-600'
-                  )}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mx-auto w-full max-w-[1360px] px-3 pb-24 pt-5 lg:px-7 lg:pt-7">
-            {documentKind === 'restrito' ? (
-              <div className="mb-3 flex items-start gap-2 rounded-lg border border-violet-200 bg-violet-50 p-3">
-                <LockKeyhole className="mt-0.5 h-4 w-4 shrink-0 text-violet-700" />
-                <div>
-                  <p className="text-xs font-semibold text-violet-900">Registro clínico restrito</p>
-                  <p className="mt-0.5 text-[11px] text-violet-700">Conteúdo privativo do profissional, separado do prontuário compartilhável e de sua exportação.</p>
-                </div>
-              </div>
-            ) : null}
-            {activeTab ? (
-              <DynamicTabRenderer
-                tab={activeTab}
-                values={dynamic.values[documentKind]}
-                metadata={runtimeDocument?.values || {}}
-                disabled={fieldEditingDisabled}
-                onChange={(fieldId, value) => dynamic.updateField(documentKind, fieldId, value, {
-                  reason: isFinished ? adendumReason.trim() : undefined,
-                })}
-              />
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-                Nenhuma aba foi cadastrada neste documento.
-              </div>
-            )}
-          </div>
-        </main>
-
-        <section className={cn(
-          'min-h-0 flex-1 overflow-hidden md:hidden',
-          mobileView === 'assistente' ? 'block' : 'hidden'
-        )}>
-          {renderAssistant()}
-        </section>
-
-        {assistantOpen ? (
-          <aside className="hidden w-[400px] shrink-0 overflow-hidden border-l border-slate-200 bg-white xl:block">
-            {renderAssistant()}
-          </aside>
-        ) : null}
-
-        {assistantOpen ? (
-          <div className="fixed inset-0 z-40 hidden md:block xl:hidden">
-            <button type="button" className="absolute inset-0 bg-slate-950/35" onClick={() => setAssistantOpen(false)} aria-label="Fechar assistente clínico" />
-            <aside className="absolute inset-y-0 right-0 w-[min(420px,94vw)] overflow-hidden border-l border-slate-200 bg-white shadow-xl">
-              <div className="absolute right-2 top-2 z-20">
-                <Button size="icon" variant="ghost" onClick={() => setAssistantOpen(false)} aria-label="Fechar assistente clínico">
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-              {renderAssistant()}
-            </aside>
-          </div>
-        ) : null}
+        {isWide ? transcriptPanel('w-[300px] shrink-0 border-r border-line 2xl:w-[340px]') : null}
+        {isMedium || mobileView === 'formulario' ? formPanel : null}
+        {isMedium || mobileView === 'painel' ? sidePanel : null}
       </div>
-
-      {isInProgress ? (
-        <RecordingBar
-          recordingState={recordingState}
-          transcriptionMode={transcriptionMode}
-          connectionError={connectionError}
-          transcript={displayTranscript}
-          isInterpreting={working === 'interpret' || isRealtimeInterpreting}
-          disabled={!recordingReady}
-          disabledReason={recordingBlockers.length
-            ? `Pendências para gravar: ${recordingBlockers.join(', ')}.`
-            : 'Registre os consentimentos antes de gravar.'}
-          onPrepare={() => openAssistantSection('preparacao')}
-          onStart={handleStartRecording}
-          onStop={handleStopRecording}
-        />
-      ) : null}
     </div>
   )
 }

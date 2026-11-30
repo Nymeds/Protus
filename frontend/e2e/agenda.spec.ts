@@ -24,6 +24,8 @@ const agenda = {
 }
 
 async function mockAgenda(page: Page) {
+  // A agenda abre no dia atual; o relógio fica fixo para os dados mockados de TODAY.
+  await page.clock.setFixedTime(new Date(`${TODAY}T12:00:00`))
   await page.context().addCookies([{
     name: 'pep_token',
     value: 'token-e2e-agenda',

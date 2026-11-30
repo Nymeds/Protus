@@ -1,6 +1,6 @@
 'use client'
 
-import { MessageSquareText, RefreshCw, Sparkles, UserRound, UsersRound } from 'lucide-react'
+import { ListChecks, MessageSquareText, RefreshCw, UserRound, UsersRound } from 'lucide-react'
 import type { DynamicConsultationRuntime, DynamicConversationTopic } from '@/types/forms'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/components/shared/utils'
@@ -47,7 +47,7 @@ export function DynamicConversationPanel({
       <section>
         <div className="mb-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary-600" />
+            <ListChecks className="h-4 w-4 text-primary-600" />
             <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-700">Tópicos clínicos</h3>
           </div>
           <Button size="sm" onClick={onLoadTopics} disabled={loadingTopics || !runtime.conversation.transcript?.trim()}>

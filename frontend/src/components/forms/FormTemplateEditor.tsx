@@ -50,7 +50,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Siren,
-  Sparkles,
+  AudioLines,
   Smartphone,
   TextCursorInput,
   Target,
@@ -541,7 +541,7 @@ function FieldPreview({ field, compact = false }: { field: ClinicalFormElement; 
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="truncate text-xs font-medium text-slate-700">{field.label}</span>
           {field.required ? <span className="text-red-500" aria-label="Obrigatório">*</span> : null}
-          {field.ai.mode !== 'sem_acesso' ? <Sparkles className="h-3 w-3 shrink-0 text-blue-600" aria-label="Campo assistido pela IA" /> : null}
+          {field.ai.mode !== 'sem_acesso' ? <AudioLines className="h-3 w-3 shrink-0 text-primary-600" aria-label="Campo assistido pela IA" /> : null}
         </div>
       </div>
       <div className={cn('relative', !fieldIcon && 'pl-2.5')}>
@@ -1152,7 +1152,7 @@ function FormInspector({
         </fieldset>
 
         <fieldset className="space-y-3 border-t border-slate-200 pt-4">
-          <legend className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-600"><Sparkles className="h-3.5 w-3.5" />Permissão da IA</legend>
+          <legend className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-blue-600"><AudioLines className="h-3.5 w-3.5" />Permissão da IA</legend>
           <label>
             <span className="form-label">Modo</span>
             <select className="form-input" value={field.ai.mode} disabled={aiModeLocked} onChange={(event) => onFieldChange({ ...field, ai: { ...field.ai, mode: event.target.value as FormAiMode } })}>

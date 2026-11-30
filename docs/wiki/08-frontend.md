@@ -71,18 +71,43 @@ Proteção de rota: [middleware.ts:11](../../frontend/src/middleware.ts#L11) (re
 
 ## Componentes da consulta · [components/consultation/dynamic/](../../frontend/src/components/consultation/dynamic/)
 
+A tela da consulta é um espaço de trabalho em **três painéis**:
+
+| Largura | Layout |
+|---------|--------|
+| ≥ 1280 px | Transcrição (com o controle de gravação) · Formulário · Painel clínico (Revisão, Consentimentos, Medicamentos, Evolução) |
+| 768–1279 px | Faixa de gravação no topo · Formulário · Painel clínico com aba extra **Transcrição** |
+| < 768 px | Faixa de gravação · alternância **Formulário / Painel clínico** |
+
 | Componente | Papel |
 |-----------|-------|
-| [DynamicConsultationView.tsx](../../frontend/src/components/consultation/dynamic/DynamicConsultationView.tsx) | **Coordenador da tela**: abas, gravação, interpretação, geração/confirmação, ferramentas |
-| [DynamicFieldRenderer.tsx](../../frontend/src/components/consultation/dynamic/DynamicFieldRenderer.tsx) | Renderiza cada tipo de campo a partir do manifesto |
-| [DynamicReviewPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicReviewPanel.tsx) | Central de quarentena/revisão (sugestões, conflitos, riscos) |
+| [DynamicConsultationView.tsx](../../frontend/src/components/consultation/dynamic/DynamicConsultationView.tsx) | **Coordenador da tela**: layout dos painéis, gravação, interpretação, fila de revisão, atalhos, geração/confirmação |
+| [TranscriptPanel.tsx](../../frontend/src/components/consultation/dynamic/TranscriptPanel.tsx) | Falas com horário e falante; destaca o trecho de origem do item selecionado na revisão; acompanha a fala em curso |
+| [DynamicFieldRenderer.tsx](../../frontend/src/components/consultation/dynamic/DynamicFieldRenderer.tsx) | Campos do manifesto. Mostra a **origem por campo**: estado (Não revisado, Revisão obrigatória, Provisório, Confirmado), asserção (Hipótese, Negação), verificação, trecho citado e quarentena ligada ao campo |
+| [DynamicReviewPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicReviewPanel.tsx) | **Fila de revisão** única (risco → quarentena → sugestões) com aceitar, editar e rejeitar |
+| [review-model.ts](../../frontend/src/components/consultation/dynamic/review-model.ts) | Lógica pura: proveniência por campo (`getFieldProvenance`), fila (`buildReviewQueue`), leitura de payload de quarentena |
 | [DynamicEvolutionPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicEvolutionPanel.tsx) | Geração/edição/confirmação da evolução |
-| [DynamicConversationPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicConversationPanel.tsx) / [DynamicConversationHistoryModal.tsx](../../frontend/src/components/consultation/dynamic/DynamicConversationHistoryModal.tsx) | Transcrição/diálogo e histórico |
+| [DynamicConversationHistoryModal.tsx](../../frontend/src/components/consultation/dynamic/DynamicConversationHistoryModal.tsx) | Histórico, busca e correções versionadas da transcrição |
 | [DynamicMedicationPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicMedicationPanel.tsx) | Referência farmacológica |
 | [DynamicPreparationPanel.tsx](../../frontend/src/components/consultation/dynamic/DynamicPreparationPanel.tsx) | Consentimentos/participantes antes de gravar |
 | [ConsultationStartDialog.tsx](../../frontend/src/components/consultation/dynamic/ConsultationStartDialog.tsx) | Diálogo de início (conflitos de consulta ativa) |
+| [RecordingBar.tsx](../../frontend/src/components/consultation/RecordingBar.tsx) | Controle de gravação (botão, tempo, modo, pendências) |
 | [dynamic-voice-readiness.ts](../../frontend/src/components/consultation/dynamic/dynamic-voice-readiness.ts) | Prontidão de voz/consentimento (lógica pura) |
 | [realtime-interpretation-queue.ts](../../frontend/src/components/consultation/dynamic/realtime-interpretation-queue.ts) | Enfileira reinterpretações durante a fala |
+
+### Revisão rápida pelo teclado · [useReviewShortcuts.ts](../../frontend/src/hooks/useReviewShortcuts.ts)
+
+| Tecla | Ação |
+|-------|------|
+| `J` / `K` | Próximo / anterior na fila (o formulário vai até o campo e a transcrição destaca a fala) |
+| `A` | Aceitar a sugestão (ou aplicar o item de quarentena ao campo) |
+| `E` | Editar: foca o campo; em item de quarentena abre o editor de destino/valor |
+| `R` | Rejeitar (limpa o campo, com motivo no histórico) ou descartar item de quarentena. Alerta de risco pede confirmação |
+| `Esc` | Dentro de um campo aberto por `E`, volta para a fila |
+| `?` | Lista de atalhos |
+
+Os atalhos não disparam enquanto se digita em campo de texto nem com diálogo modal aberto.
+Campo obrigatório não pode ser rejeitado (o servidor não aceita limpar): `R` leva à edição.
 
 ## Outros domínios de UI
 
@@ -91,7 +116,7 @@ Proteção de rota: [middleware.ts:11](../../frontend/src/middleware.ts#L11) (re
 - **Dashboard**: [dashboard/](../../frontend/src/components/dashboard/) — visão geral, calendário (`calendar-utils.ts`).
 - **Pacientes**: [patients/](../../frontend/src/components/patients/).
 - **Providers**: [SessionProvider.tsx](../../frontend/src/components/providers/SessionProvider.tsx) (`useSession`), [QueryProvider.tsx](../../frontend/src/components/providers/QueryProvider.tsx).
-- **UI base**: [ui/](../../frontend/src/components/ui/) — `Button`, `AsyncState` (Loading/Empty/Error), `FeedbackProvider` (`useFeedback`).
+- **UI base**: [ui/](../../frontend/src/components/ui/) — `Button`, `Badge`/`CountBadge`, `Kbd`, `Panel`, `AsyncState` (Loading/Empty/Error), `FeedbackProvider` (`useFeedback`). Tokens e regras em [11 — Design system](11-design-system.md).
 
 ## Tipos · [types/](../../frontend/src/types/)
 

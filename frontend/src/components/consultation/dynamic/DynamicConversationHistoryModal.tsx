@@ -8,11 +8,11 @@ import {
   RefreshCw,
   Save,
   Search,
-  Sparkles,
   UserRound,
   UsersRound,
   X,
   type LucideIcon,
+  ListChecks,
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -414,7 +414,7 @@ export function DynamicConversationHistoryModal({
                         className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                       >
                         <div className="flex items-start gap-2">
-                          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+                          <ListChecks className="mt-0.5 h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
                           <div className="min-w-0">
                             <h4 className="text-sm font-semibold text-slate-900">
                               {topic.title}

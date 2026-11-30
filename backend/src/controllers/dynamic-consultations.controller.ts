@@ -538,9 +538,16 @@ function runtimePayload(
             createdAt: event.createdAt,
           }))
         const latestAiMetadata = history.find((event) => event.actorType === 'ia')?.metadata as
-          | { confidence?: string; uncertainty?: string | null }
+          | {
+            confidence?: string
+            uncertainty?: string | null
+            assertion?: string | null
+            verification?: { status?: string; reason?: string | null } | null
+            reviewReason?: string | null
+          }
           | null
           | undefined
+        const aiProvenance = field.source === 'ia' ? latestAiMetadata : null
         return {
         value: unprotectJson(field.valueJson, document.kind),
         source: field.source,
@@ -552,6 +559,9 @@ function runtimePayload(
         updatedAt: field.updatedAt,
         confidence: latestAiMetadata?.confidence || null,
         uncertainty: latestAiMetadata?.uncertainty || null,
+        assertion: aiProvenance?.assertion || null,
+        verification: aiProvenance?.verification || null,
+        reviewReason: aiProvenance?.reviewReason || null,
         history,
         }
       })(),
@@ -1736,6 +1746,7 @@ async function applyAiOutput(
             uncertainty: update.uncertainty,
             assertion: update.assertion,
             verification: update.verification,
+            reviewReason: update.reviewReason || null,
             evidence: update.evidence,
           }, update.documentKind),
         },

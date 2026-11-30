@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { CheckCircle2, CircleStop, FileCheck2, FilePenLine, FileText, Loader2, ShieldAlert, Sparkles } from 'lucide-react'
+import { CheckCircle2, CircleStop, FileCheck2, FilePenLine, FileText, Loader2, ShieldAlert } from 'lucide-react'
 import type {
   ClinicalDocumentFormat,
   ClinicalDocumentKind,
@@ -289,7 +289,7 @@ export function DynamicEvolutionPanel({
         disabled={busy || !canGenerate}
         onClick={() => onGenerate(format, kind)}
       >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
         {busy ? 'Gerando evolução...' : `Gerar ${format}`}
       </Button>
 

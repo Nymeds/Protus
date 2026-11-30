@@ -1,53 +1,51 @@
 'use client'
 
-import { useMemo, useState } from 'react'
-import { Bot, ChevronDown, CircleAlert, LayoutGrid, Plus, Quote, Trash2 } from 'lucide-react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Check, Plus, Quote, Trash2, X } from 'lucide-react'
 import type {
+  ClinicalDocumentKind,
   ClinicalFormElement,
   ClinicalFormTab,
   DynamicFieldValue,
   RepeaterColumnDefinition,
 } from '@/types/forms'
 import { cn } from '@/components/shared/utils'
+import { Badge } from '@/components/ui/Badge'
 import { FormFieldIcon, isFormFieldIconName } from '@/components/forms/FormFieldIcon'
 import { FORM_CANVAS_WIDTH } from '@/lib/form-layout'
-import { safeSpeakerDisplayName } from './dynamic-voice-readiness'
+import {
+  ASSERTION_LABELS,
+  evidenceSpeaker,
+  formatClock,
+  getFieldProvenance,
+  verificationLabel,
+  type FieldProvenance,
+  type QuarantineReviewItem,
+} from './review-model'
 
-interface FieldProps {
-  field: ClinicalFormElement
-  value: unknown
-  metadata?: DynamicFieldValue
-  instanceId?: 'mobile' | 'desktop'
-  disabled?: boolean
-  onChange: (value: unknown) => void
-}
-
-const COLOR_STYLES = {
-  azul: { border: 'border-blue-200/80', accent: 'bg-blue-600', soft: 'bg-blue-50 text-blue-700', icon: 'border-blue-500 bg-blue-50 text-blue-600', title: 'text-blue-950' },
-  verde: { border: 'border-emerald-200/80', accent: 'bg-emerald-600', soft: 'bg-emerald-50 text-emerald-700', icon: 'border-emerald-500 bg-emerald-50 text-emerald-600', title: 'text-emerald-950' },
-  amarelo: { border: 'border-amber-200/80', accent: 'bg-amber-500', soft: 'bg-amber-50 text-amber-800', icon: 'border-amber-500 bg-amber-50 text-amber-600', title: 'text-amber-950' },
-  vermelho: { border: 'border-red-200/80', accent: 'bg-red-600', soft: 'bg-red-50 text-red-700', icon: 'border-red-500 bg-red-50 text-red-600', title: 'text-red-950' },
-  roxo: { border: 'border-violet-200/80', accent: 'bg-violet-600', soft: 'bg-violet-50 text-violet-700', icon: 'border-violet-500 bg-violet-50 text-violet-600', title: 'text-violet-950' },
-  cinza: { border: 'border-slate-200/90', accent: 'bg-slate-500', soft: 'bg-slate-100 text-slate-700', icon: 'border-slate-500 bg-slate-100 text-slate-600', title: 'text-slate-950' },
-  turquesa: { border: 'border-cyan-200/80', accent: 'bg-cyan-600', soft: 'bg-cyan-50 text-cyan-700', icon: 'border-cyan-500 bg-cyan-50 text-cyan-600', title: 'text-cyan-950' },
-  rosa: { border: 'border-rose-200/80', accent: 'bg-rose-600', soft: 'bg-rose-50 text-rose-700', icon: 'border-rose-500 bg-rose-50 text-rose-600', title: 'text-rose-950' },
-} as const
-
-const TITLE_STYLES = {
-  azul: 'text-blue-800',
-  verde: 'text-emerald-800',
-  amarelo: 'text-amber-800',
-  vermelho: 'text-red-800',
-  roxo: 'text-violet-800',
-  cinza: 'text-slate-800',
-  turquesa: 'text-cyan-800',
-  rosa: 'text-rose-800',
-} as const
-
-const CONTROL_CLASS = 'form-input min-h-11 rounded-lg border-slate-300/80 bg-white px-3.5 text-[15px] shadow-[0_1px_2px_rgba(15,23,42,0.035)] transition-[border-color,box-shadow] placeholder:text-slate-400 hover:border-slate-400 focus:border-primary-400 focus:ring-2 focus:ring-primary-100'
+const CONTROL_CLASS = 'form-input min-h-9 px-3 py-1.5 text-sm'
+const PENDING_CONTROL_CLASS = 'border-state-info-line bg-state-info-soft/50'
+const MANDATORY_CONTROL_CLASS = 'border-state-warn-line bg-state-warn-soft/50'
 
 const RUNTIME_GRID_COLUMNS = 24
 const RUNTIME_ROW_TOLERANCE = 24
+/** Abaixo desta largura do painel, os campos ficam empilhados. */
+const GRID_MIN_WIDTH = 560
+
+const TITLE_MARK: Record<string, string> = {
+  azul: 'bg-sky-700',
+  verde: 'bg-emerald-700',
+  amarelo: 'bg-amber-600',
+  vermelho: 'bg-red-700',
+  roxo: 'bg-violet-700',
+  cinza: 'bg-slate-500',
+  turquesa: 'bg-primary-600',
+  rosa: 'bg-rose-700',
+}
+
+export function dynamicFieldInputId(documentKind: ClinicalDocumentKind, fieldId: string) {
+  return `campo-${documentKind}-${fieldId}`
+}
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -75,36 +73,25 @@ function resolveRuntimeGrid(elements: ClinicalFormElement[]) {
     const requestedSpan = Math.max(3, Math.round(field.layout.width / columnWidth))
     const columnSpan = clamp(requestedSpan, 1, RUNTIME_GRID_COLUMNS - columnStart + 1)
 
-    return {
-      field,
-      row: rowIndex + 1,
-      columnStart,
-      columnSpan,
-    }
+    return { field, row: rowIndex + 1, columnStart, columnSpan }
   })
 }
 
-function aiStatus(metadata?: DynamicFieldValue) {
-  if (metadata?.source !== 'ia') return null
-  if (metadata.reviewStatus === 'revisao_obrigatoria') {
-    return {
-      label: 'Sugerido pela IA, revisão obrigatória',
-      className: 'border-amber-300 bg-amber-50 text-amber-700',
-      icon: CircleAlert,
-    }
-  }
-  if (metadata.reviewStatus === 'provisorio') {
-    return {
-      label: 'Preenchimento provisório da IA',
-      className: 'border-dashed border-blue-400 bg-blue-50 text-blue-700',
-      icon: Bot,
-    }
-  }
-  return {
-    label: 'Sugerido pela IA, ainda não revisado',
-    className: 'border-blue-300 bg-blue-50 text-blue-700',
-    icon: Bot,
-  }
+function useElementWidth<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element) return
+    setWidth(element.getBoundingClientRect().width)
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver((entries) => {
+      setWidth(entries[0]?.contentRect.width ?? 0)
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return [ref, width] as const
 }
 
 function defaultColumnValue(column: RepeaterColumnDefinition) {
@@ -114,7 +101,16 @@ function defaultColumnValue(column: RepeaterColumnDefinition) {
   return ''
 }
 
-function RepeaterInput({ field, value, disabled, onChange }: FieldProps) {
+interface FieldInputProps {
+  field: ClinicalFormElement
+  inputId: string
+  value: unknown
+  disabled?: boolean
+  stateClass?: string
+  onChange: (value: unknown) => void
+}
+
+function RepeaterInput({ field, value, disabled, onChange }: FieldInputProps) {
   const rows = Array.isArray(value) ? (value as Array<Record<string, unknown>>) : []
   const columns = field.columns || []
 
@@ -132,34 +128,33 @@ function RepeaterInput({ field, value, disabled, onChange }: FieldProps) {
   return (
     <div className="space-y-2">
       {rows.map((row, rowIndex) => (
-        <div key={`${field.id}-row-${rowIndex}`} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              Item {rowIndex + 1}
-            </span>
+        <div key={`${field.id}-row-${rowIndex}`} className="rounded-control border border-line bg-surface-subtle p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="eyebrow">Item {rowIndex + 1}</span>
             <button
               type="button"
               disabled={disabled}
               onClick={() => onChange(rows.filter((_, index) => index !== rowIndex))}
-              className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+              className="rounded p-1 text-ink-muted hover:bg-state-danger-soft hover:text-state-danger disabled:opacity-40"
               aria-label={`Remover item ${rowIndex + 1} de ${field.label}`}
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="grid gap-3 md:grid-cols-2">
+          <div className="grid gap-2.5 sm:grid-cols-2">
             {columns.map((column) => (
-              <label key={column.id} className="text-sm text-slate-700">
-                <span className="mb-1.5 block font-semibold text-slate-800">
+              <label key={column.id} className="text-sm text-ink-secondary">
+                <span className="mb-1 block text-xs font-medium text-ink-secondary">
                   {column.label}{column.required ? ' *' : ''}
                 </span>
                 {column.type === 'checkbox' ? (
-                  <span className="flex min-h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3">
+                  <span className="flex min-h-9 items-center gap-2 rounded-control border border-line-strong bg-surface px-3">
                     <input
                       type="checkbox"
                       checked={Boolean(row[column.id])}
                       disabled={disabled}
                       onChange={(event) => updateCell(rowIndex, column, event.target.checked)}
+                      className="rounded border-line-strong text-primary-600 focus:ring-primary-500"
                     />
                     Sim
                   </span>
@@ -185,7 +180,7 @@ function RepeaterInput({ field, value, disabled, onChange }: FieldProps) {
                       column,
                       Array.from(event.target.selectedOptions, (option) => option.value)
                     )}
-                    className={cn(CONTROL_CLASS, 'min-h-24 py-2 text-sm')}
+                    className={cn(CONTROL_CLASS, 'min-h-20 py-1.5')}
                   >
                     {(column.options || []).map((option) => (
                       <option key={option.id} value={option.id}>{option.label}</option>
@@ -215,30 +210,28 @@ function RepeaterInput({ field, value, disabled, onChange }: FieldProps) {
         type="button"
         onClick={addRow}
         disabled={disabled}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-dashed border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold text-slate-600 transition-colors hover:border-primary-400 hover:bg-primary-50 hover:text-primary-700 disabled:opacity-40"
+        className="inline-flex min-h-8 items-center gap-1.5 rounded-control border border-dashed border-line-strong bg-surface px-3 text-xs font-medium text-ink-secondary transition-colors hover:border-primary-400 hover:text-primary-700 disabled:opacity-40"
       >
-        <Plus className="h-3.5 w-3.5" />
+        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
         Adicionar item
       </button>
     </div>
   )
 }
 
-function FieldInput(props: FieldProps) {
-  const { field, value, disabled, onChange, instanceId = 'desktop' } = props
-  const inputId = `dynamic-field-${field.id}-${instanceId}`
+function FieldInput(props: FieldInputProps) {
+  const { field, inputId, value, disabled, stateClass, onChange } = props
   if (field.type === 'grupo_repetivel') return <RepeaterInput {...props} />
   if (field.type === 'checkbox') {
     return (
-      <label className="flex min-h-11 items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-slate-700 transition-colors hover:border-slate-400">
+      <label className={cn('flex min-h-9 w-fit items-center gap-2.5 rounded-control border border-line-strong bg-surface px-3 text-sm text-ink', stateClass)}>
         <input
           id={inputId}
           type="checkbox"
           checked={Boolean(value)}
           disabled={disabled}
-          required={field.required}
           onChange={(event) => onChange(event.target.checked)}
-          className="h-5 w-5 rounded-md border-slate-300 text-primary-600 focus:ring-primary-500"
+          className="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-500"
         />
         {Boolean(value) ? 'Sim' : 'Não'}
       </label>
@@ -250,11 +243,10 @@ function FieldInput(props: FieldProps) {
         id={inputId}
         value={String(value ?? '')}
         disabled={disabled}
-        required={field.required}
         onChange={(event) => onChange(event.target.value)}
-        className={CONTROL_CLASS}
+        className={cn(CONTROL_CLASS, stateClass)}
       >
-        <option value="">Selecione uma opção</option>
+        <option value="">Selecione</option>
         {(field.options || []).map((option) => (
           <option key={option.id} value={option.id}>{option.label}</option>
         ))}
@@ -264,38 +256,35 @@ function FieldInput(props: FieldProps) {
   if (field.type === 'selecao_multipla') {
     const selected = Array.isArray(value) ? value as string[] : []
     return (
-      <div
-        id={inputId}
-        role="group"
-        aria-label={field.label}
-        aria-describedby={`${field.id}-multiple-help`}
-        className="grid gap-2 sm:grid-cols-2"
-      >
-        {(field.options || []).map((option) => (
-          <label
-            key={option.id}
-            className={cn(
-              'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3.5 py-2.5 text-sm transition-colors',
-              selected.includes(option.id)
-                ? 'border-primary-300 bg-primary-50 font-medium text-primary-800'
-                : 'border-slate-300/80 bg-white text-slate-700 hover:border-slate-400',
-              disabled && 'cursor-not-allowed opacity-50'
-            )}
-          >
-            <input
-              type="checkbox"
-              checked={selected.includes(option.id)}
-              disabled={disabled}
-              onChange={(event) => onChange(
-                event.target.checked
-                  ? [...selected, option.id]
-                  : selected.filter((current) => current !== option.id)
+      <div id={inputId} role="group" aria-label={field.label} tabIndex={-1} className="flex flex-wrap gap-1.5">
+        {(field.options || []).map((option) => {
+          const checked = selected.includes(option.id)
+          return (
+            <label
+              key={option.id}
+              className={cn(
+                'inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-control border px-2.5 text-sm transition-colors',
+                checked
+                  ? cn('border-primary-300 bg-primary-50 text-primary-800', stateClass)
+                  : 'border-line-strong bg-surface text-ink-secondary hover:border-ink-muted/60',
+                disabled && 'cursor-not-allowed opacity-50'
               )}
-              className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
-            />
-            {option.label}
-          </label>
-        ))}
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={disabled}
+                onChange={(event) => onChange(
+                  event.target.checked
+                    ? [...selected, option.id]
+                    : selected.filter((current) => current !== option.id)
+                )}
+                className="h-3.5 w-3.5 rounded border-line-strong text-primary-600 focus:ring-primary-500"
+              />
+              {option.label}
+            </label>
+          )
+        })}
       </div>
     )
   }
@@ -305,11 +294,11 @@ function FieldInput(props: FieldProps) {
         id={inputId}
         value={String(value ?? '')}
         disabled={disabled}
-        required={field.required}
         minLength={field.validation?.minLength}
         maxLength={field.validation?.maxLength}
         onChange={(event) => onChange(event.target.value)}
-        className={cn(CONTROL_CLASS, 'min-h-24 resize-y py-3 leading-6')}
+        rows={3}
+        className={cn(CONTROL_CLASS, 'min-h-[5.25rem] resize-y py-2 leading-6', stateClass)}
       />
     )
   }
@@ -319,7 +308,6 @@ function FieldInput(props: FieldProps) {
       type={field.type === 'numero' ? 'number' : field.type === 'data' ? 'date' : 'text'}
       value={String(value ?? '')}
       disabled={disabled}
-      required={field.required}
       min={field.type === 'numero' ? field.validation?.min : undefined}
       max={field.type === 'numero' ? field.validation?.max : undefined}
       minLength={field.type === 'texto_curto' ? field.validation?.minLength : undefined}
@@ -329,130 +317,201 @@ function FieldInput(props: FieldProps) {
           ? Number(event.target.value)
           : event.target.value
       )}
-      className={CONTROL_CLASS}
+      className={cn(CONTROL_CLASS, stateClass)}
     />
   )
 }
 
-export function DynamicFieldRenderer(props: FieldProps) {
-  const { field, metadata, instanceId = 'desktop' } = props
-  const [showEvidence, setShowEvidence] = useState(false)
-  const status = aiStatus(metadata)
-  const theme = COLOR_STYLES[field.color]
+/** Linha de origem do valor: estado de revisão, asserção e trecho da fala. */
+function ProvenanceLine({
+  provenance,
+  fieldLabel,
+  disabled,
+  onShowOrigin,
+  onAccept,
+  onReject,
+}: {
+  provenance: FieldProvenance
+  fieldLabel: string
+  disabled?: boolean
+  onShowOrigin?: () => void
+  onAccept?: () => void
+  onReject?: () => void
+}) {
+  const first = provenance.evidence[0]
+  const verification = verificationLabel(provenance.verification)
+  const assertion = provenance.assertion && provenance.assertion !== 'afirmado' ? provenance.assertion : null
+  return (
+    <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-2xs">
+      <Badge tone={provenance.tone} title={provenance.pending ? 'Sugestão preenchida a partir da conversa' : 'Valor confirmado pelo profissional a partir da conversa'}>
+        {provenance.pending ? provenance.label : 'Confirmado'}
+      </Badge>
+      {assertion ? <Badge tone={assertion === 'hipotetico' ? 'warn' : 'neutral'}>{ASSERTION_LABELS[assertion]}</Badge> : null}
+      {verification && provenance.pending ? <Badge tone={verification.tone}>{verification.label}</Badge> : null}
+      {first ? (
+        <button
+          type="button"
+          onClick={onShowOrigin}
+          className="flex min-w-[9rem] max-w-full flex-1 basis-40 items-center gap-1 rounded text-left text-ink-secondary hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500"
+          title={`“${first.quote}” · ${evidenceSpeaker(first)}`}
+          aria-label={`Ver origem de ${fieldLabel} na transcrição`}
+        >
+          <Quote className="h-3 w-3 shrink-0 text-ink-muted" aria-hidden="true" />
+          <span className="truncate">“{first.quote}”</span>
+          <span className="shrink-0 text-ink-muted">
+            {evidenceSpeaker(first)}
+            {formatClock(first.startMs) ? <span className="font-mono"> {formatClock(first.startMs)}</span> : null}
+            {provenance.evidence.length > 1 ? ` +${provenance.evidence.length - 1}` : ''}
+          </span>
+        </button>
+      ) : provenance.pending ? (
+        <span className="text-state-warn">Sem trecho de origem</span>
+      ) : null}
+      {provenance.pending && (onAccept || onReject) ? (
+        <span className="ml-auto flex shrink-0 items-center">
+          {onAccept ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onAccept}
+              className="inline-flex h-6 w-6 items-center justify-center rounded text-state-ok hover:bg-state-ok-soft disabled:opacity-40"
+              aria-label={`Aceitar sugestão de ${fieldLabel}`}
+              title="Aceitar (A)"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+          {onReject ? (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={onReject}
+              className="inline-flex h-6 w-6 items-center justify-center rounded text-ink-muted hover:bg-surface-sunken hover:text-ink disabled:opacity-40"
+              aria-label={`Rejeitar sugestão de ${fieldLabel}`}
+              title="Rejeitar (R)"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          ) : null}
+        </span>
+      ) : null}
+    </div>
+  )
+}
+
+export interface DynamicFieldActions {
+  /** Campo recebeu foco ou foi clicado: seleciona o item na revisão. */
+  onSelectField?: (fieldId: string) => void
+  /** Pedido explícito para ver o trecho de origem na transcrição. */
+  onShowOrigin?: (fieldId: string) => void
+  onAcceptField?: (fieldId: string) => void
+  onRejectField?: (fieldId: string) => void
+  onOpenQuarantine?: (reviewKey: string) => void
+}
+
+export function DynamicFieldRenderer({
+  field,
+  documentKind,
+  value,
+  metadata,
+  quarantine,
+  selected,
+  disabled,
+  onChange,
+  actions,
+}: {
+  field: ClinicalFormElement
+  documentKind: ClinicalDocumentKind
+  value: unknown
+  metadata?: DynamicFieldValue
+  quarantine?: QuarantineReviewItem[]
+  selected?: boolean
+  disabled?: boolean
+  onChange: (value: unknown) => void
+  actions?: DynamicFieldActions
+}) {
+  const provenance = getFieldProvenance(metadata)
   const fieldIcon = isFormFieldIconName(field.icon) ? field.icon : undefined
-  const StatusIcon = status?.icon
-  const evidenceItems = metadata?.evidence || []
-  const confidenceLabel = metadata?.confidence === 'high'
-    ? 'alta'
-    : metadata?.confidence === 'medium' ? 'média' : metadata?.confidence === 'low' ? 'baixa' : null
-  const formatTime = (milliseconds: number | null) => {
-    if (milliseconds == null) return null
-    const totalSeconds = Math.max(0, Math.floor(milliseconds / 1000))
-    return `${Math.floor(totalSeconds / 60).toString().padStart(2, '0')}:${(totalSeconds % 60).toString().padStart(2, '0')}`
-  }
+  const inputId = dynamicFieldInputId(documentKind, field.id)
+  const stateClass = provenance?.pending
+    ? provenance.state === 'ia_revisao_obrigatoria' ? MANDATORY_CONTROL_CLASS : PENDING_CONTROL_CLASS
+    : undefined
 
   if (field.type === 'titulo') {
     return (
-      <div className="flex min-h-full items-end border-b border-slate-200 px-2 pb-3">
-        <span className={cn('mr-2.5 h-5 w-1 rounded-full', theme.accent)} aria-hidden="true" />
-        <h3 className={cn('text-base font-semibold tracking-tight', TITLE_STYLES[field.color])}>{field.label}</h3>
+      <div className="flex min-h-full items-end gap-2 border-b border-line pb-1.5 pt-2">
+        <span className={cn('h-3.5 w-0.5 rounded-full', TITLE_MARK[field.color] || 'bg-ink-muted')} aria-hidden="true" />
+        <h3 className="text-[13px] font-semibold text-ink">{field.label}</h3>
       </div>
     )
   }
   if (field.type === 'divisor') {
-    return (
-      <div className="flex min-h-full items-center px-2" aria-hidden="true">
-        <div className="h-px flex-1 bg-slate-200" />
-      </div>
-    )
+    return <div className="flex min-h-full items-center" aria-hidden="true"><div className="h-px flex-1 bg-line" /></div>
   }
 
   return (
-    <div className="min-h-full px-1">
-      <div className={cn('mb-2 flex items-start gap-3', fieldIcon && 'mb-3 items-center')}>
-        {fieldIcon ? (
-          <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2', theme.icon)}>
-            <FormFieldIcon name={fieldIcon} className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-        ) : null}
-        <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-3">
-            <label htmlFor={`dynamic-field-${field.id}-${instanceId}`} className="min-w-0 text-sm font-medium leading-5 text-slate-800">
-              <span>{field.label}{field.required ? <span className="text-red-500"> *</span> : null}</span>
-            </label>
-            {status ? (
-              <button
-                type="button"
-                onClick={() => setShowEvidence((current) => !current)}
-                className={cn('inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold', status.className)}
-                aria-label={status.label}
-                aria-expanded={showEvidence}
-                title={status.label}
-              >
-                {StatusIcon ? <StatusIcon className="h-3 w-3" aria-hidden="true" /> : null}
-                <span className="hidden xl:inline">IA</span>
-                <ChevronDown className={cn('h-3 w-3 transition-transform', showEvidence && 'rotate-180')} />
-              </button>
-            ) : null}
-          </div>
-          {field.helpText ? <p className="mt-1 text-xs leading-5 text-slate-500">{field.helpText}</p> : null}
-        </div>
-      </div>
-      <div className={cn('relative', !fieldIcon && 'pl-3')}>
-        {!fieldIcon ? <span className={cn('absolute inset-y-0 left-0 w-1 rounded-full', theme.accent)} aria-hidden="true" /> : null}
-        <FieldInput {...props} />
-        {field.type === 'selecao_multipla' ? (
-          <p id={`${field.id}-multiple-help`} className="mt-1 text-[10px] text-slate-500">
-            Selecione uma ou mais opções.
-          </p>
+    <div
+      data-field-key={`${documentKind}:${field.id}`}
+      className={cn(
+        '-mx-2 rounded-panel px-2 py-1.5 transition-colors',
+        selected && 'bg-primary-50/50 ring-1 ring-primary-200'
+      )}
+      onFocusCapture={() => {
+        if (provenance?.pending || quarantine?.length) actions?.onSelectField?.(field.id)
+      }}
+    >
+      <div className="mb-1 flex items-baseline gap-1.5">
+        {fieldIcon ? <FormFieldIcon name={fieldIcon} className="h-3.5 w-3.5 shrink-0 self-center text-ink-muted" aria-hidden="true" /> : null}
+        <label htmlFor={inputId} className="min-w-0 text-[13px] font-medium leading-5 text-ink-secondary">
+          {field.label}{field.required ? <span className="text-state-danger" aria-hidden="true"> *</span> : null}
+        </label>
+        {field.helpText ? (
+          <span className="min-w-0 truncate text-2xs text-ink-muted" title={field.helpText}>{field.helpText}</span>
         ) : null}
       </div>
-      {showEvidence && status ? (
-        <div className="mt-3 rounded-xl border border-blue-100 bg-blue-50/40 p-3" role="status">
-          <p className="text-[11px] font-semibold text-slate-800">{status.label}</p>
-          {confidenceLabel ? (
-            <p className="mt-1 text-[10px] text-slate-500">Confiança informada pela IA: {confidenceLabel}</p>
-          ) : null}
-          {metadata?.uncertainty ? (
-            <p className="mt-1 rounded-md bg-amber-50 px-2 py-1 text-[10px] text-amber-800">
-              Dúvida: {metadata.uncertainty}
-            </p>
-          ) : null}
-          {evidenceItems.length ? (
-            <div className="mt-2 space-y-2">
-              {evidenceItems.map((evidence) => (
-                <blockquote key={`${evidence.segmentId}-${evidence.sequence}`} className="border-l-2 border-blue-300 pl-2 text-[11px] text-slate-600">
-                  <Quote className="mr-1 inline h-3 w-3 text-blue-500" />
-                  “{evidence.quote}”
-                  <span className="mt-1 block text-[10px] text-slate-400">
-                    {safeSpeakerDisplayName(
-                      evidence.speakerDisplayName,
-                      evidence.participantId || evidence.speakerLabel ? 'identificada' : 'nao_identificada'
-                    )} · trecho {evidence.sequence}
-                    {formatTime(evidence.startMs)
-                      ? ` · ${formatTime(evidence.startMs)}${formatTime(evidence.endMs) ? `–${formatTime(evidence.endMs)}` : ''}`
-                      : ' · horário indisponível'}
-                  </span>
-                </blockquote>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-1 text-[11px] text-amber-700">Sem evidência disponível. Revise este valor.</p>
-          )}
-          {metadata?.history?.length ? (
-            <details className="mt-3 border-t border-slate-100 pt-2">
-              <summary className="cursor-pointer text-[10px] font-semibold text-slate-600">
-                Histórico auditável ({metadata.history.length})
-              </summary>
-              <ol className="mt-2 space-y-1">
-                {metadata.history.slice(0, 10).map((event) => (
-                  <li key={event.id} className="text-[10px] text-slate-500">
-                    {new Date(event.createdAt).toLocaleString('pt-BR')} · {event.actorType} · {event.operation}
-                  </li>
-                ))}
-              </ol>
-            </details>
-          ) : null}
+
+      <FieldInput
+        field={field}
+        inputId={inputId}
+        value={value}
+        disabled={disabled}
+        stateClass={stateClass}
+        onChange={onChange}
+      />
+
+      {provenance ? (
+        <ProvenanceLine
+          provenance={provenance}
+          fieldLabel={field.label}
+          disabled={disabled}
+          onShowOrigin={() => (actions?.onShowOrigin ?? actions?.onSelectField)?.(field.id)}
+          onAccept={actions?.onAcceptField ? () => actions.onAcceptField?.(field.id) : undefined}
+          onReject={actions?.onRejectField ? () => actions.onRejectField?.(field.id) : undefined}
+        />
+      ) : null}
+
+      {quarantine?.length ? (
+        <div className="mt-1 space-y-1">
+          {quarantine.map((entry) => (
+            <button
+              key={entry.key}
+              type="button"
+              onClick={() => actions?.onOpenQuarantine?.(entry.key)}
+              className={cn(
+                'flex w-full min-w-0 items-center gap-2 rounded-control border px-2 py-1 text-left text-2xs',
+                entry.tone === 'danger'
+                  ? 'border-state-danger-line bg-state-danger-soft text-state-danger'
+                  : 'border-state-warn-line bg-state-warn-soft text-state-warn'
+              )}
+            >
+              <span className="shrink-0 font-semibold">Em quarentena</span>
+              {entry.assertion && entry.assertion !== 'afirmado' ? <span className="shrink-0">· {ASSERTION_LABELS[entry.assertion]}</span> : null}
+              <span className="min-w-0 flex-1 truncate">
+                {entry.valueText ? `“${entry.valueText}”` : entry.reason}
+              </span>
+              <span className="shrink-0 underline underline-offset-2">Revisar</span>
+            </button>
+          ))}
         </div>
       ) : null}
     </div>
@@ -461,76 +520,66 @@ export function DynamicFieldRenderer(props: FieldProps) {
 
 export function DynamicTabRenderer({
   tab,
+  documentKind,
   values,
   metadata,
+  quarantineByField,
+  selectedFieldId,
   disabled,
   onChange,
+  actions,
 }: {
   tab: ClinicalFormTab
+  documentKind: ClinicalDocumentKind
   values: Record<string, unknown>
   metadata: Record<string, DynamicFieldValue>
+  quarantineByField?: Map<string, QuarantineReviewItem[]>
+  selectedFieldId?: string | null
   disabled?: boolean
   onChange: (fieldId: string, value: unknown) => void
+  actions?: DynamicFieldActions
 }) {
+  const [containerRef, width] = useElementWidth<HTMLDivElement>()
+  const useGrid = width >= GRID_MIN_WIDTH
   const ordered = useMemo(
     () => [...tab.elements].sort((left, right) => left.layout.mobileOrder - right.layout.mobileOrder),
     [tab.elements]
   )
-  const desktopGrid = useMemo(() => resolveRuntimeGrid(tab.elements), [tab.elements])
-  const tabTheme = COLOR_STYLES[tab.color]
+  const grid = useMemo(() => resolveRuntimeGrid(tab.elements), [tab.elements])
 
-  const renderField = (field: ClinicalFormElement, instanceId: 'mobile' | 'desktop') => (
+  const renderField = (field: ClinicalFormElement) => (
     <DynamicFieldRenderer
-      key={`${field.id}-${instanceId}`}
       field={field}
-      instanceId={instanceId}
+      documentKind={documentKind}
       value={values[field.id]}
       metadata={metadata[field.id]}
+      quarantine={quarantineByField?.get(field.id)}
+      selected={selectedFieldId === field.id}
       disabled={disabled}
       onChange={(value) => onChange(field.id, value)}
+      actions={actions}
     />
   )
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_8px_24px_rgba(15,23,42,0.045)]">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4 sm:px-6">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 ring-inset ring-black/5', tabTheme.soft)}>
-            <LayoutGrid className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="truncate text-base font-semibold tracking-tight text-slate-950">{tab.label}</h2>
-            <p className="mt-1 text-xs text-slate-500">
-              Preencha somente as informações pertinentes a este atendimento.
-            </p>
-          </div>
+    <div ref={containerRef}>
+      {useGrid ? (
+        <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-x-4 gap-y-2.5">
+          {grid.map(({ field, row, columnStart, columnSpan }) => (
+            <div
+              key={field.id}
+              className="min-w-0"
+              style={{ gridColumn: `${columnStart} / span ${columnSpan}`, gridRow: row }}
+            >
+              {renderField(field)}
+            </div>
+          ))}
         </div>
-        <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500 sm:inline-flex">
-          {tab.elements.length} {tab.elements.length === 1 ? 'campo' : 'campos'}
-        </span>
-      </header>
-
-      <div className="space-y-5 bg-slate-100/70 p-5 sm:p-6 lg:hidden">
-        {ordered.map((field) => renderField(field, 'mobile'))}
-      </div>
-      <div className="hidden bg-slate-100/70 px-6 py-7 lg:block">
-        <div className="grid grid-cols-[repeat(24,minmax(0,1fr))] gap-y-6">
-          {desktopGrid.map(({ field, row, columnStart, columnSpan }) => {
-            return (
-              <div
-                key={field.id}
-                className="min-w-0 px-2"
-                style={{
-                  gridColumn: `${columnStart} / span ${columnSpan}`,
-                  gridRow: row,
-                }}
-              >
-                {renderField(field, 'desktop')}
-              </div>
-            )
-          })}
+      ) : (
+        <div className="space-y-2.5">
+          {ordered.map((field) => <div key={field.id}>{renderField(field)}</div>)}
         </div>
-      </div>
-    </section>
+      )}
+    </div>
   )
 }

@@ -24,6 +24,7 @@ evidência literal. Tudo em português do Brasil.
 | 08 | [Frontend](08-frontend.md) | Páginas, componentes, hooks, camada de API, tipos |
 | 09 | [Segurança, consentimento e retenção](09-seguranca-consentimento-retencao.md) | Auth, criptografia, consentimentos, retenção, auditoria |
 | 10 | [Mapa de funções ("onde está a função que…?")](10-mapa-de-funcoes.md) | Índice por tarefa: encontre a função certa em segundos |
+| 11 | [Design system](11-design-system.md) | Tokens de cor, tipografia IBM Plex, componentes base e regras visuais |
 
 ---
 

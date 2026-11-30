@@ -1,6 +1,17 @@
 import type { Config } from 'tailwindcss'
 import forms from '@tailwindcss/forms'
 
+/**
+ * Design system do PEP.
+ *
+ * As cores semânticas vêm de variáveis CSS declaradas em `src/app/globals.css`
+ * (canais RGB, para aceitar opacidade: `bg-ink/5`). Use os nomes semânticos
+ * (`canvas`, `surface`, `line`, `ink`, `state-*`) em código novo; a escala
+ * `primary` continua disponível para o azul-petróleo da marca.
+ * Referência completa: docs/wiki/11-design-system.md
+ */
+const token = (name: string) => `rgb(var(--${name}) / <alpha-value>)`
+
 const config: Config = {
   content: [
     './src/pages/**/*.{js,ts,jsx,tsx,mdx}',
@@ -22,6 +33,45 @@ const config: Config = {
           800: '#17444e',
           900: '#163a42',
         },
+        canvas: token('canvas'),
+        surface: {
+          DEFAULT: token('surface'),
+          subtle: token('surface-subtle'),
+          sunken: token('surface-sunken'),
+        },
+        line: {
+          DEFAULT: token('line'),
+          strong: token('line-strong'),
+        },
+        ink: {
+          DEFAULT: token('ink'),
+          secondary: token('ink-secondary'),
+          muted: token('ink-muted'),
+          inverse: token('ink-inverse'),
+        },
+        sidebar: {
+          DEFAULT: token('sidebar'),
+          raised: token('sidebar-raised'),
+          ink: token('sidebar-ink'),
+          muted: token('sidebar-muted'),
+        },
+        state: {
+          info: token('state-info'),
+          'info-soft': token('state-info-soft'),
+          'info-line': token('state-info-line'),
+          warn: token('state-warn'),
+          'warn-soft': token('state-warn-soft'),
+          'warn-line': token('state-warn-line'),
+          danger: token('state-danger'),
+          'danger-soft': token('state-danger-soft'),
+          'danger-line': token('state-danger-line'),
+          ok: token('state-ok'),
+          'ok-soft': token('state-ok-soft'),
+          'ok-line': token('state-ok-line'),
+          restricted: token('state-restricted'),
+          'restricted-soft': token('state-restricted-soft'),
+          'restricted-line': token('state-restricted-line'),
+        },
         medical: {
           bg: '#f8fafc',
           card: '#ffffff',
@@ -32,23 +82,30 @@ const config: Config = {
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
+      },
+      fontSize: {
+        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
+      },
+      borderRadius: {
+        control: '0.375rem',
+        panel: '0.5rem',
+      },
+      boxShadow: {
+        panel: '0 1px 2px rgb(16 32 40 / 0.06)',
+        overlay: '0 12px 32px rgb(16 32 40 / 0.18)',
       },
       animation: {
-        'pulse-recording': 'pulse-recording 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-        'fade-in': 'fadeIn 0.2s ease-in',
-        'slide-up': 'slideUp 0.3s ease-out',
+        'fade-in': 'fadeIn 0.15s ease-out',
+        'slide-up': 'slideUp 0.2s ease-out',
       },
       keyframes: {
-        'pulse-recording': {
-          '0%, 100%': { boxShadow: '0 0 0 0 rgba(239, 68, 68, 0.4)' },
-          '50%': { boxShadow: '0 0 0 12px rgba(239, 68, 68, 0)' },
-        },
         fadeIn: {
           from: { opacity: '0' },
           to: { opacity: '1' },
         },
         slideUp: {
-          from: { transform: 'translateY(8px)', opacity: '0' },
+          from: { transform: 'translateY(6px)', opacity: '0' },
           to: { transform: 'translateY(0)', opacity: '1' },
         },
       },
