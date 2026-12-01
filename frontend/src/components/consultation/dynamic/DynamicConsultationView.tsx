@@ -37,10 +37,14 @@ import { ApiError, api } from '@/services/api'
 import { dynamicConsultationApi } from '@/services/dynamic-consultation-api'
 import { useDynamicConsultation } from '@/hooks/useDynamicConsultation'
 import {
-  useRealtimeTranscription,
-  type TranscriptCompletionContext,
+  useConsultationCapture,
   type TranscriptionMode,
-} from '@/hooks/useRealtimeTranscription'
+} from '@/hooks/useConsultationCapture'
+import {
+  useConsultationEvents,
+  type ConsultationEventMessage,
+} from '@/hooks/useConsultationEvents'
+import type { CaptureStatus } from '@/types'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { useSession } from '@/components/providers/SessionProvider'
 import { Button } from '@/components/ui/Button'
@@ -76,10 +80,6 @@ import {
 import { DynamicEvolutionPanel } from './DynamicEvolutionPanel'
 import { DynamicConversationHistoryModal } from './DynamicConversationHistoryModal'
 import { getDynamicAiVoiceReadiness } from './dynamic-voice-readiness'
-import {
-  createRealtimeInterpretationQueue,
-  type RealtimeInterpretationQueue,
-} from './realtime-interpretation-queue'
 import {
   DynamicMedicationPanel,
   type DynamicMedicationReferenceRecord,
@@ -338,19 +338,15 @@ export function DynamicConsultationView({ consultation }: Props) {
   const [working, setWorking] = useState<string | null>(null)
   const [lastError, setLastError] = useState<string | null>(null)
   const [adendumReason, setAdendumReason] = useState('')
-  const [committedTranscript, setCommittedTranscript] = useState('')
-  const [isRealtimeInterpreting, setIsRealtimeInterpreting] = useState(false)
+  const [isServerInterpreting, setIsServerInterpreting] = useState(false)
+  const [captureStatus, setCaptureStatus] = useState<CaptureStatus | null>(null)
   const [versionPreview, setVersionPreview] = useState<DynamicFormVersionPreview | null>(null)
   const [versionBusy, setVersionBusy] = useState(false)
   const [rememberStartTerms, setRememberStartTerms, startTermsPreferenceLoaded] = usePersistentState(
     `pep-ui:consultation-start-reminder:v1:${user?.id || 'sem-usuario'}`,
     false
   )
-  const transcriptQueueRef = useRef<Promise<void>>(Promise.resolve())
-  const realtimeInterpretationQueueRef = useRef<RealtimeInterpretationQueue | null>(null)
-  const refreshRuntimeRef = useRef<() => Promise<typeof dynamic.runtime>>(async () => undefined)
-  const reportRealtimeInterpretationErrorRef = useRef<(error: unknown) => void>(() => undefined)
-  const realtimeInterpretationErrorReportedRef = useRef(false)
+  const refreshTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const runtime = dynamic.runtime
 
@@ -358,9 +354,6 @@ export function DynamicConsultationView({ consultation }: Props) {
     setCurrentConsultation(consultation)
     if (!isWaitingStatus(consultation.status)) setStartDialogOpen(false)
   }, [consultation])
-  useEffect(() => {
-    if (runtime) setCommittedTranscript(runtime.conversation.transcript || '')
-  }, [runtime])
 
   const reportError = useCallback((title: string, error: unknown) => {
     const message = error instanceof Error ? error.message : title
@@ -373,105 +366,130 @@ export function DynamicConsultationView({ consultation }: Props) {
     return result.data
   }, [dynamic])
 
-  useEffect(() => {
-    refreshRuntimeRef.current = refreshRuntime
-    reportRealtimeInterpretationErrorRef.current = (error) => {
-      if (realtimeInterpretationErrorReportedRef.current) return
-      realtimeInterpretationErrorReportedRef.current = true
-      reportError('O preenchimento automático em tempo real foi interrompido', error)
-    }
-  }, [refreshRuntime, reportError])
-
-  useEffect(() => {
-    const queue = createRealtimeInterpretationQueue({
-      debounceMs: 400,
-      interpret: () => dynamicConsultationApi.reinterpret(consultation.id),
-      onApplied: async () => {
-        realtimeInterpretationErrorReportedRef.current = false
-        await refreshRuntimeRef.current()
-      },
-      onError: (error) => reportRealtimeInterpretationErrorRef.current(error),
-      onBusyChange: setIsRealtimeInterpreting,
-    })
-    realtimeInterpretationQueueRef.current = queue
-
-    return () => {
-      queue.dispose()
-      if (realtimeInterpretationQueueRef.current === queue) {
-        realtimeInterpretationQueueRef.current = null
-      }
+  const refreshCaptureStatus = useCallback(async () => {
+    try {
+      setCaptureStatus(await api.consultations.captureStatus(consultation.id))
+    } catch {
+      // A situação dos blocos é informativa; a próxima atualização corrige.
     }
   }, [consultation.id])
 
-  const handleTranscriptCompleted = useCallback(async (
-    text: string,
-    itemId: string,
-    context: TranscriptCompletionContext
-  ) => {
-    const persist = async () => {
-      if (context.alreadyPersisted) {
-        setCommittedTranscript((current) =>
-          context.fullTranscript?.trim() ||
-          [current, text].filter(Boolean).join('\n')
-        )
-        realtimeInterpretationQueueRef.current?.request()
-        return
-      }
+  /** Agrupa avisos seguidos numa única busca do estado. */
+  const scheduleRuntimeRefresh = useCallback(() => {
+    if (refreshTimerRef.current) return
+    refreshTimerRef.current = setTimeout(() => {
+      refreshTimerRef.current = null
+      void dynamic.refetch()
+    }, 300)
+  }, [dynamic])
 
-      const result = await api.consultations.appendRealtimeTranscript(consultation.id, {
-        itemId,
-        text,
-        payload: context.payload,
-      })
-      if (result.appendedText) {
-        setCommittedTranscript((current) => [current, result.appendedText].filter(Boolean).join('\n'))
-        realtimeInterpretationQueueRef.current?.request()
-      }
+  useEffect(() => () => {
+    if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current)
+  }, [])
+
+  const handleConsultationEvent = useCallback((event: ConsultationEventMessage) => {
+    switch (event.type) {
+      case 'segmentos.novos':
+        scheduleRuntimeRefresh()
+        void refreshCaptureStatus()
+        break
+      case 'bloco.recebido':
+      case 'bloco.transcrito':
+        void refreshCaptureStatus()
+        break
+      case 'bloco.falhou':
+        void refreshCaptureStatus()
+        notify(
+          'info',
+          'Um trecho não pôde ser transcrito',
+          'O áudio dele está guardado. Revise a transcrição antes de gerar a evolução.'
+        )
+        break
+      case 'interpretacao.iniciada':
+        setIsServerInterpreting(true)
+        break
+      case 'interpretacao.concluida':
+        setIsServerInterpreting(false)
+        scheduleRuntimeRefresh()
+        break
+      case 'interpretacao.falhou':
+        setIsServerInterpreting(false)
+        scheduleRuntimeRefresh()
+        if (event.data.definitiva) {
+          notify('error', 'O preenchimento automático foi interrompido', 'Use "Reinterpretar" para tentar de novo.')
+        }
+        break
     }
-    transcriptQueueRef.current = transcriptQueueRef.current.then(persist, persist)
-    try {
-      await transcriptQueueRef.current
-    } catch (error) {
-      reportError('Não foi possível salvar a transcrição em tempo real', error)
-    }
-  }, [consultation.id, reportError])
+  }, [notify, refreshCaptureStatus, scheduleRuntimeRefresh])
 
   const handleAudioStopped = useCallback(async (
     fullBlob: Blob,
-    context: { mode: Exclude<TranscriptionMode, 'none'> }
+    context: { mode: Exclude<TranscriptionMode, 'none'>; pendingBlocks: number }
   ) => {
     try {
       await api.consultations.saveAudio(consultation.id, fullBlob)
-      await realtimeInterpretationQueueRef.current?.flush()
       await refreshRuntime()
+      void refreshCaptureStatus()
       notify(
         'success',
         'Áudio preservado',
-        context.mode === 'local'
-          ? 'A transcrição local foi consolidada e o PEP atualizado.'
-          : 'A transcrição foi consolidada e o PEP atualizado.'
+        context.pendingBlocks > 0
+          ? `${context.pendingBlocks} trecho(s) ainda aguardam envio. A transcrição continua chegando.`
+          : 'Os últimos trechos estão sendo transcritos e o PEP será atualizado em seguida.'
       )
     } catch (error) {
       reportError('Não foi possível preservar o áudio da consulta', error)
     }
-  }, [consultation.id, notify, refreshRuntime, reportError])
+  }, [consultation.id, notify, refreshCaptureStatus, refreshRuntime, reportError])
 
   const {
     state: recordingState,
     liveTranscript,
     mode: transcriptionMode,
     connectionError,
+    speaking,
+    uploadStatus,
     startRecording,
     stopRecording,
-  } = useRealtimeTranscription({
+    acknowledgePreview,
+  } = useConsultationCapture({
     consultationId: consultation.id,
-    commitIntervalMs: 5000,
-    onTranscriptCompleted: handleTranscriptCompleted,
     onStop: handleAudioStopped,
   })
 
+  const eventsStatus = useConsultationEvents(consultation.id, {
+    enabled: isInProgressStatus(currentConsultation.status),
+    onEvent: handleConsultationEvent,
+    onReconnect: () => {
+      scheduleRuntimeRefresh()
+      void refreshCaptureStatus()
+    },
+  })
+
+  // Sem avisos ao vivo (rede ou proxy bloqueando SSE): busca o estado periodicamente
+  // enquanto há gravação ou trechos em processamento.
+  const capturePending = recordingState !== 'idle' || (captureStatus?.pendentes || 0) > 0
   useEffect(() => {
-    if (connectionError) notify('info', 'Modo local seguro ativado', connectionError)
+    if (eventsStatus === 'conectado' || !capturePending) return
+    const timer = setInterval(() => {
+      void dynamic.refetch()
+      void refreshCaptureStatus()
+    }, 5_000)
+    return () => clearInterval(timer)
+  }, [capturePending, dynamic, eventsStatus, refreshCaptureStatus])
+
+  // Transcrição confirmada chegou: a prévia ao vivo correspondente sai da tela.
+  const confirmedTranscript = runtime?.conversation.transcript || ''
+  useEffect(() => {
+    acknowledgePreview()
+  }, [acknowledgePreview, confirmedTranscript])
+
+  useEffect(() => {
+    if (isInProgressStatus(currentConsultation.status)) void refreshCaptureStatus()
+  }, [currentConsultation.status, refreshCaptureStatus])
+
+  useEffect(() => {
+    if (connectionError) notify('info', 'Envio do áudio com atraso', connectionError)
   }, [connectionError, notify])
 
   const isWaiting = isWaitingStatus(currentConsultation.status)
@@ -482,9 +500,10 @@ export function DynamicConsultationView({ consultation }: Props) {
   const voiceReadiness = runtime
     ? getDynamicAiVoiceReadiness(runtime.conversation.turns, runtime.participants)
     : null
-  const hasTranscript = Boolean(runtime?.conversation.transcript?.trim() || committedTranscript.trim())
+  const hasTranscript = Boolean(runtime?.conversation.transcript?.trim())
+  const pendingCaptureBlocks = (captureStatus?.pendentes || 0) + uploadStatus.pendentes
   const canGenerateWithAi =
-    isInProgress && recordingState === 'idle' && recordingReady && hasTranscript
+    isInProgress && recordingState === 'idle' && recordingReady && hasTranscript && pendingCaptureBlocks === 0
   const canCreateManual = isInProgress && recordingState === 'idle'
   const canConfirmDocument = recordingState === 'idle' && working == null
   const confirmationBlockedReason = recordingState !== 'idle'
@@ -496,18 +515,15 @@ export function DynamicConsultationView({ consultation }: Props) {
     ? 'Encerre a gravação para gerar a evolução. O PEP continua sendo preenchido durante a conversa.'
     : recordingState === 'processing'
       ? 'O áudio e o preenchimento do PEP ainda estão sendo consolidados.'
+      : pendingCaptureBlocks > 0
+        ? `Aguarde: ${pendingCaptureBlocks} trecho(s) de áudio ainda estão sendo transcritos.`
       : !recordingReady
         ? 'Há consentimentos pendentes para transcrição e assistência por IA.'
         : !hasTranscript
           ? 'Ainda não há falas transcritas para gerar a evolução.'
           : undefined
-  // Falas já consolidadas no cliente que o runtime ainda não trouxe, mais a fala em curso.
-  const runtimeTranscript = runtime?.conversation.transcript?.trim() || ''
-  const committedText = committedTranscript.trim()
-  const unsyncedTranscript = committedText.startsWith(runtimeTranscript)
-    ? committedText.slice(runtimeTranscript.length).trim()
-    : ''
-  const pendingTranscript = [unsyncedTranscript, liveTranscript].filter(Boolean).join('\n')
+  // Prévia ao vivo: texto parcial que ainda não é transcrição confirmada.
+  const pendingTranscript = liveTranscript
   const status = STATUS_INFO[currentConsultation.status] || STATUS_INFO.em_espera
 
   const openAssistantSection = (section: SidePanelTab) => {
@@ -620,8 +636,6 @@ export function DynamicConsultationView({ consultation }: Props) {
     }
 
     try {
-      await transcriptQueueRef.current
-      await realtimeInterpretationQueueRef.current?.flush()
       await dynamic.flushPending()
       openAssistantSection('evolucao')
       notify(
@@ -688,7 +702,6 @@ export function DynamicConsultationView({ consultation }: Props) {
   const handleInterpret = async () => {
     setWorking('interpret')
     try {
-      await realtimeInterpretationQueueRef.current?.flush()
       await dynamic.flushPending()
       const result = await dynamicConsultationApi.reinterpret(consultation.id)
       await refreshRuntime()
@@ -751,7 +764,6 @@ export function DynamicConsultationView({ consultation }: Props) {
     result: DynamicTranscriptVersionCreateResult
   ) => {
     dynamic.setRuntime(result.runtime)
-    setCommittedTranscript(result.runtime.conversation.transcript || '')
     setLastError(null)
 
     try {
@@ -777,8 +789,6 @@ export function DynamicConsultationView({ consultation }: Props) {
   ) => {
     setWorking('document:generate')
     try {
-      await transcriptQueueRef.current
-      await realtimeInterpretationQueueRef.current?.flush()
       await dynamic.flushPending()
       await dynamicConsultationApi.generateDocument(consultation.id, {
         format,
@@ -1232,7 +1242,10 @@ export function DynamicConsultationView({ consultation }: Props) {
       recordingState={recordingState}
       transcriptionMode={transcriptionMode}
       connectionError={connectionError}
-      isInterpreting={working === 'interpret' || isRealtimeInterpreting}
+      isInterpreting={working === 'interpret' || isServerInterpreting}
+      speaking={speaking}
+      uploadStatus={uploadStatus}
+      pendingServerBlocks={captureStatus?.pendentes || 0}
       disabled={!recordingReady}
       disabledReason={recordingBlockers.length
         ? `Pendências para gravar: ${recordingBlockers.join(', ')}.`
@@ -1540,11 +1553,12 @@ export function DynamicConsultationView({ consultation }: Props) {
           consultationStatus={currentConsultation.status}
           onClose={() => setConversationHistoryOpen(false)}
           onBeforeVersionCreate={async () => {
-            await transcriptQueueRef.current
-            await realtimeInterpretationQueueRef.current?.flush()
             await dynamic.flushPending()
           }}
           onVersionCreated={handleTranscriptVersionCreated}
+          onTurnRolesCorrected={async () => {
+            await dynamic.refetch()
+          }}
         />
       ) : null}
 

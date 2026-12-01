@@ -188,6 +188,15 @@ async function mockDynamicConsultation(
       await fulfillJson(route, runtime)
       return
     }
+    if (url.pathname.endsWith('/capture')) {
+      await fulfillJson(route, { blocos: 0, pendentes: 0, falhas: 0, atrasados: 0 })
+      return
+    }
+    if (url.pathname.endsWith('/events')) {
+      // 204 encerra o EventSource sem novas tentativas: a tela segue sem avisos ao vivo.
+      await route.fulfill({ status: 204, body: '' })
+      return
+    }
     if (url.pathname.endsWith('/consents')) {
       state.consentRequests += 1
       const body = route.request().postDataJSON() as {

@@ -65,7 +65,7 @@ Rótulo clínico (ex.: `risco_protecao`, `medicamentos`, `exame_fisico_sinais_vi
 - **achatado**: sem abas/títulos/divisores — só campos com `id`, `tabId`, `type`, `semanticRole`, `ai`, `options`, `columns`;
 - é o que `extractDynamicFormDelta` recebe como `formRuntimeManifest`.
 
-`buildRuntimeManifest` filtra `titulo`/`divisor` ([:725](../../backend/src/services/clinical-forms.service.ts#L725)) e preserva `ai`/`semanticRole`.
+`buildRuntimeManifest` filtra `titulo`/`divisor` ([:712](../../backend/src/services/clinical-forms.service.ts#L712)) e preserva `ai`/`semanticRole`.
 
 ## Ciclo de vida dos templates — [form-templates.service.ts](../../backend/src/services/form-templates.service.ts)
 
@@ -105,7 +105,7 @@ São a melhor referência de **como** montar uma definição real (documentos, a
 ## Como adicionar um novo campo/tipo
 
 1. Se for **tipo novo**: `CLINICAL_FIELD_TYPES` + validação em `validateDynamicFieldValue`
-   ([dynamic-clinical-ai.service.ts:534](../../backend/src/services/dynamic-clinical-ai.service.ts#L534)) + render em
+   ([dynamic-clinical-ai.service.ts:525](../../backend/src/services/dynamic-clinical-ai.service.ts#L525)) + render em
    [DynamicFieldRenderer.tsx](../../frontend/src/components/consultation/dynamic/DynamicFieldRenderer.tsx) + `FormElementType` em [types/forms.ts](../../frontend/src/types/forms.ts).
 2. Campo dentro de um formulário existente é só **editar a definição** no editor e **republicar** (nova versão).
 3. `npm run build` no backend e `npm run build`/`npm run lint` no frontend.

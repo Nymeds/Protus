@@ -93,11 +93,20 @@ export interface DiarizedSegment {
 }
 
 export interface DiarizationInput {
-  audio: Buffer
-  filename: string
+  /** Audio completo da consulta (fornecedores acusticos). */
+  audio?: Buffer
+  filename?: string
+  /** Transcricao ja confirmada, em ordem (fornecedores contextuais). */
+  transcript?: string
 }
 
+/**
+ * Quem falou o que. Fornecedores acusticos separam vozes pelo som (`usesAudio`);
+ * os contextuais separam pelo conteudo da conversa, sem enviar audio a terceiros.
+ * Nenhum rotulo de voz e biometria persistente: vale so para esta gravacao.
+ */
 export interface DiarizationProvider {
   name: string
+  usesAudio: boolean
   diarize(input: DiarizationInput): Promise<DiarizedSegment[]>
 }

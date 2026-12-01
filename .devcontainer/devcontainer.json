@@ -1,0 +1,36 @@
+// Ambiente do GitHub Codespaces (e do "Dev Containers" do VS Code).
+// Na criação roda a preparação completa (scripts/bootstrap.sh); a cada religada, só
+// confere banco, migrações e seed. Depois: `npm run dev`.
+{
+  "name": "Protus (PEP com IA)",
+  "image": "mcr.microsoft.com/devcontainers/typescript-node:1-22-bookworm",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb"
+  },
+  "forwardPorts": [3001, 3000],
+  "portsAttributes": {
+    "3001": { "label": "Frontend", "onAutoForward": "openBrowser" },
+    "3000": { "label": "Backend (API)", "onAutoForward": "silent" },
+    "5432": { "label": "Postgres", "onAutoForward": "ignore" }
+  },
+  "secrets": {
+    "OPENAI_API_KEY": {
+      "description": "Chave da OpenAI para transcrição e IA. Sem ela o app sobe, mas a IA fica desligada."
+    }
+  },
+  "postCreateCommand": "bash scripts/bootstrap.sh",
+  "postStartCommand": "bash scripts/bootstrap.sh --rapido",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "Prisma.prisma",
+        "dbaeumer.vscode-eslint",
+        "bradlc.vscode-tailwindcss"
+      ]
+    }
+  }
+}

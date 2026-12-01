@@ -40,6 +40,30 @@ interface Props {
   onVersionCreated: (
     result: DynamicTranscriptVersionCreateResult
   ) => Promise<void> | void
+  /** Chamado depois que o profissional corrige quem falou em um turno. */
+  onTurnRolesCorrected?: () => Promise<void> | void
+}
+
+const UNKNOWN_SPEAKER_OPTION = '__desconhecido'
+
+const PARTICIPANT_ROLE_LABELS: Record<string, string> = {
+  profissional: 'Profissional',
+  paciente: 'Paciente',
+  responsavel: 'Responsável',
+  familiar: 'Familiar',
+  acompanhante: 'Acompanhante',
+  interprete: 'Intérprete',
+  outro: 'Outro participante',
+}
+
+/** Valor atual do seletor "quem falou" para um turno. */
+export function turnSpeakerSelection(turn: {
+  participantId?: string | null
+  roleSource?: string
+}) {
+  if (turn.participantId) return turn.participantId
+  if (turn.roleSource === 'manual') return UNKNOWN_SPEAKER_OPTION
+  return ''
 }
 
 const TABS: Array<{ id: HistoryTab; label: string; icon: LucideIcon }> = [
@@ -114,6 +138,7 @@ export function DynamicConversationHistoryModal({
   onClose,
   onBeforeVersionCreate,
   onVersionCreated,
+  onTurnRolesCorrected,
 }: Props) {
   const initialTranscript = runtime.conversation.transcript || ''
   const [tab, setTab] = useState<HistoryTab>('transcricao')
@@ -185,6 +210,20 @@ export function DynamicConversationHistoryModal({
       await versionsQuery.refetch()
     },
   })
+
+  const correctTurnRole = useMutation({
+    mutationFn: (input: { turnIndex: number; participantId: string | null }) =>
+      dynamicConsultationApi.correctTurnRoles(runtime.consultationId, {
+        turnIndexes: [input.turnIndex],
+        participantId: input.participantId,
+      }),
+    onSuccess: async () => {
+      await onTurnRolesCorrected?.()
+    },
+  })
+  const canCorrectTurnRoles = Boolean(onTurnRolesCorrected) &&
+    !isFinishedStatus(consultationStatus)
+  const activeParticipants = runtime.participants.filter((participant) => participant.active)
 
   const transcript = runtime.conversation.transcript || savedTranscript
   const occurrences = countTranscriptOccurrences(transcript, search)
@@ -284,6 +323,11 @@ export function DynamicConversationHistoryModal({
                 </label>
               </div>
 
+              {correctTurnRole.isError ? (
+                <p role="alert" className="mx-3 mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 sm:mx-4">
+                  {correctTurnRole.error.message}
+                </p>
+              ) : null}
               <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
                 {runtime.conversation.turns.length ? (
                   <div className="mx-auto max-w-3xl space-y-2">
@@ -332,6 +376,35 @@ export function DynamicConversationHistoryModal({
                               <span className="ml-auto text-[10px] tabular-nums text-slate-400">
                                 {timeLabel(turn.start)}
                               </span>
+                            ) : null}
+                            {canCorrectTurnRoles ? (
+                              <label className={cn('flex items-center', turn.start == null && 'ml-auto')}>
+                                <span className="sr-only">Quem falou este trecho</span>
+                                <select
+                                  value={turnSpeakerSelection(turn)}
+                                  disabled={correctTurnRole.isPending}
+                                  onChange={(event) => {
+                                    const value = event.target.value
+                                    if (!value) return
+                                    correctTurnRole.mutate({
+                                      turnIndex: index,
+                                      participantId: value === UNKNOWN_SPEAKER_OPTION ? null : value,
+                                    })
+                                  }}
+                                  className="h-7 rounded-md border border-slate-200 bg-white px-1.5 text-[11px] text-slate-700 focus:border-primary-300 focus:outline-none focus:ring-2 focus:ring-primary-100"
+                                >
+                                  <option value="" disabled>
+                                    Corrigir quem falou
+                                  </option>
+                                  {activeParticipants.map((participant) => (
+                                    <option key={participant.id} value={participant.id}>
+                                      {PARTICIPANT_ROLE_LABELS[participant.role] || 'Participante'}
+                                      {participant.name ? ` · ${participant.name}` : ''}
+                                    </option>
+                                  ))}
+                                  <option value={UNKNOWN_SPEAKER_OPTION}>Desconhecido</option>
+                                </select>
+                              </label>
                             ) : null}
                           </div>
                           <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">

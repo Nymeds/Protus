@@ -6,12 +6,13 @@ import dotenv from 'dotenv'
 import { clearAuthCookie, getTokenFromRequest, verifyJwt } from './lib/auth'
 import { getPrisma } from './lib/prisma'
 import { InputValidationError, validationErrorBody } from './lib/validation'
-import { authRoutes } from './routes/auth.routes'
-import { patientsRoutes } from './routes/patients.routes'
-import { consultationsRoutes } from './routes/consultations.routes'
-import { scheduleRoutes } from './routes/schedule.routes'
-import { formTemplatesRoutes } from './routes/form-templates.routes'
-import { retentionRoutes } from './routes/retention.routes'
+import { authRoutes } from './modules/auth/auth.routes'
+import { patientsRoutes } from './modules/patients/patients.routes'
+import { consultationsRoutes } from './modules/consultations/consultations.routes'
+import { scheduleRoutes } from './modules/schedule/schedule.routes'
+import { formTemplatesRoutes } from './modules/forms/form-templates.routes'
+import { retentionRoutes } from './modules/retention/retention.routes'
+import { captureRoutes } from './modules/capture/capture.routes'
 
 // Carrega a raiz como defaults e o backend/.env por cima (tem prioridade)
 dotenv.config({ path: path.resolve(__dirname, '../../.env') })
@@ -109,6 +110,7 @@ export function buildServer() {
   server.register(authRoutes, { prefix: '/api/auth' })
   server.register(patientsRoutes, { prefix: '/api/patients' })
   server.register(consultationsRoutes, { prefix: '/api/consultations' })
+  server.register(captureRoutes, { prefix: '/api/consultations' })
   server.register(scheduleRoutes, { prefix: '/api/schedule' })
   server.register(formTemplatesRoutes, { prefix: '/api/form-templates' })
   server.register(retentionRoutes, { prefix: '/api/settings/retention' })

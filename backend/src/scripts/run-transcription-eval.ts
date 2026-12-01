@@ -3,6 +3,7 @@ import path from 'node:path'
 import { EVALS_ROOT, EVAL_REPORTS_DIR } from '../evals/corpus'
 import { wordErrorRate } from '../evals/scoring'
 import { transcribeAudioBuffer } from '../services/speech.service'
+import { DEFAULT_TRANSCRIPTION_MODEL } from '../services/ai/providers/openai.provider'
 
 /**
  * Mede a transcricao (WER) com audios gravados a partir dos roteiros ficticios.
@@ -55,12 +56,12 @@ async function main() {
     console.log(`${item.id}: WER ${(wer * 100).toFixed(1)}%`)
   }
   const mean = results.reduce((total, item) => total + item.wer, 0) / results.length
-  console.log(`WER medio: ${(mean * 100).toFixed(1)}% (${process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-4o-transcribe'})`)
+  console.log(`WER medio: ${(mean * 100).toFixed(1)}% (${process.env.OPENAI_TRANSCRIPTION_MODEL || DEFAULT_TRANSCRIPTION_MODEL})`)
   fs.mkdirSync(EVAL_REPORTS_DIR, { recursive: true })
   const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')
   fs.writeFileSync(
     path.join(EVAL_REPORTS_DIR, `${stamp}-transcricao.json`),
-    `${JSON.stringify({ model: process.env.OPENAI_TRANSCRIPTION_MODEL || 'gpt-4o-transcribe', mean, results }, null, 2)}\n`
+    `${JSON.stringify({ model: process.env.OPENAI_TRANSCRIPTION_MODEL || DEFAULT_TRANSCRIPTION_MODEL, mean, results }, null, 2)}\n`
   )
 }
 

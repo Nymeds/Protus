@@ -149,6 +149,102 @@ export async function enqueuePendingAudioDeletion(input: {
   })
 }
 
+/** Prazo minimo de guarda do audio, em dias (o profissional pode ampliar). */
+export const MIN_AUDIO_RETENTION_DAYS = 1825
+
+/** Prazo de exclusao do audio gravado agora, conforme a politica do profissional. */
+export function audioDeleteAtFromPolicy(
+  policy: { audioRetentionDays?: number | null; legalHold?: boolean | null } | null | undefined,
+  savedAt: Date
+) {
+  if (policy?.legalHold) return null
+  const retentionDays = Math.max(MIN_AUDIO_RETENTION_DAYS, policy?.audioRetentionDays || MIN_AUDIO_RETENTION_DAYS)
+  return new Date(savedAt.getTime() + retentionDays * 24 * 60 * 60 * 1000)
+}
+
+export async function audioDeleteAtForUser(userId: string, savedAt: Date) {
+  const policy = await getPrisma().audioRetentionPolicy.findUnique({ where: { userId } })
+  return audioDeleteAtFromPolicy(policy, savedAt)
+}
+
+/**
+ * Blocos de audio vencidos: a linha some e o arquivo entra na fila duravel de
+ * exclusao na mesma transacao. O texto ja virou segmento da transcricao, que segue
+ * a retencao do prontuario.
+ */
+async function expireAudioBlocks(now: Date) {
+  const prisma = getPrisma()
+  const expired = await prisma.audioBlock.findMany({
+    where: { deleteAt: { lte: now } },
+    select: { id: true },
+    take: 500,
+  })
+  for (const candidate of expired) {
+    await prisma.$transaction(async (tx) => {
+      const block = await tx.audioBlock.findUnique({
+        where: { id: candidate.id },
+        select: {
+          id: true,
+          storagePath: true,
+          deleteAt: true,
+          consultationId: true,
+          consultation: {
+            select: { userId: true, user: { select: { audioRetentionPolicy: { select: { legalHold: true } } } } },
+          },
+        },
+      })
+      if (!block?.deleteAt || block.deleteAt > now) return
+      if (block.consultation.user?.audioRetentionPolicy?.legalHold) return
+      resolveSafeAudioPath(block.storagePath)
+      await tx.pendingAudioDeletion.upsert({
+        where: { filePath: block.storagePath },
+        create: {
+          filePath: block.storagePath,
+          userId: block.consultation.userId,
+          consultationId: block.consultationId,
+          reason: 'Prazo de retencao do bloco de audio atingido',
+        },
+        update: { nextAttemptAt: now, lastError: null },
+      })
+      await tx.audioBlock.delete({ where: { id: block.id } })
+    })
+  }
+}
+
+/**
+ * Arquivos de audio de consultas que serao apagadas junto com o paciente. Use
+ * dentro da transacao da exclusao para nao deixar arquivo orfao no disco.
+ */
+export async function enqueueConsultationAudioFiles(
+  tx: Prisma.TransactionClient,
+  where: Prisma.ConsultationWhereInput,
+  reason: string
+) {
+  const consultations = await tx.consultation.findMany({
+    where,
+    select: {
+      id: true,
+      userId: true,
+      audioPath: true,
+      audioBlocks: { select: { storagePath: true } },
+    },
+  })
+  for (const consultation of consultations) {
+    const files = [
+      ...(consultation.audioPath ? [consultation.audioPath] : []),
+      ...consultation.audioBlocks.map((block) => block.storagePath),
+    ]
+    for (const filePath of files) {
+      resolveSafeAudioPath(filePath)
+      await tx.pendingAudioDeletion.upsert({
+        where: { filePath },
+        create: { filePath, userId: consultation.userId, consultationId: null, reason },
+        update: { consultationId: null, reason, nextAttemptAt: new Date(), lastError: null },
+      })
+    }
+  }
+}
+
 export async function processPendingAudioDeletions(now = new Date()) {
   const prisma = getPrisma()
   const jobs = await prisma.pendingAudioDeletion.findMany({
@@ -544,6 +640,7 @@ export async function runRetentionCycle(now = new Date()) {
       })
     })
   }
+  await expireAudioBlocks(now)
   const audioDeleted = await processPendingAudioDeletions(now)
 
   const expiredDocuments = await prisma.consultationDocument.findMany({

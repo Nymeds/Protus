@@ -1,0 +1,48 @@
+# Prepara o ambiente do zero com scripts/bootstrap.sh (Docker, Postgres 16, .env,
+# dependências, migrações e seed), roda os testes e confere que uma segunda execução
+# não cria nada de novo (idempotência).
+name: Ambiente e testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ambiente-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  ambiente:
+    name: Preparar ambiente, banco e testes
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Primeira execução (cria o que falta e roda os testes)
+        run: bash scripts/bootstrap.sh --com-testes
+
+      - name: Segunda execução (nada novo pode ser criado)
+        run: |
+          bash scripts/bootstrap.sh --rapido | tee segunda-execucao.log
+          if grep -E '^  \+ ' segunda-execucao.log; then
+            echo "::error::A segunda execução criou ou instalou algo: o script deixou de ser idempotente."
+            exit 1
+          fi
+
+      - name: Build do frontend
+        run: npm run build --workspace=frontend
+
+      - name: Logs do Postgres em caso de falha
+        if: failure()
+        run: docker logs protus-postgres || true

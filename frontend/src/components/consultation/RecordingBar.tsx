@@ -1,8 +1,9 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { CloudOff, Loader2, Mic, Radio, ShieldCheck, Square } from 'lucide-react'
-import { RecordingState, TranscriptionMode } from '@/hooks/useRealtimeTranscription'
+import { CloudUpload, Layers, Loader2, Mic, Radio, ShieldCheck, Square } from 'lucide-react'
+import type { RecordingState, TranscriptionMode } from '@/hooks/useConsultationCapture'
+import type { AudioBlockQueueStatus } from '@/lib/audio-block-queue'
 import { cn } from '../shared/utils'
 
 interface Props {
@@ -10,6 +11,12 @@ interface Props {
   transcriptionMode: TranscriptionMode
   connectionError?: string | null
   isInterpreting?: boolean
+  /** VAD detectando fala agora. */
+  speaking?: boolean
+  /** Fila de envio dos blocos neste navegador. */
+  uploadStatus?: AudioBlockQueueStatus
+  /** Blocos já no servidor ainda sem transcrição. */
+  pendingServerBlocks?: number
   disabled?: boolean
   disabledReason?: string
   onPrepare?: () => void
@@ -33,6 +40,9 @@ export function RecordingBar({
   transcriptionMode,
   connectionError,
   isInterpreting,
+  speaking,
+  uploadStatus,
+  pendingServerBlocks = 0,
   disabled,
   disabledReason,
   onPrepare,
@@ -69,14 +79,24 @@ export function RecordingBar({
         ? 'Gravação bloqueada'
         : 'Pronto para gravar'
 
+  const waitingUpload = uploadStatus?.pendentes || 0
+  const waitingTranscription = pendingServerBlocks
+  const queueDetail = waitingUpload > 0
+    ? `${waitingUpload} trecho(s) aguardando envio.`
+    : waitingTranscription > 0
+      ? `${waitingTranscription} trecho(s) sendo transcrito(s).`
+      : null
+
   const detail = connectionError
     || (startDisabled
       ? disabledReason || 'A gravação ainda não está liberada.'
       : isRecording
-        ? transcriptionMode === 'local' ? 'Modo local: transcrição consolidada ao parar.' : 'Transcrição em tempo real.'
+        ? queueDetail || (transcriptionMode === 'previa'
+          ? 'Prévia ao vivo; o texto confirmado chega a cada pausa.'
+          : 'O texto confirmado chega a cada pausa na conversa.')
         : isProcessing
-          ? 'Preservando o áudio e consolidando a transcrição.'
-          : 'O formulário é preenchido durante a conversa.')
+          ? 'Enviando os últimos trechos e preservando o áudio.'
+          : queueDetail || 'O formulário é preenchido durante a conversa.')
 
   return (
     <div className={cn('border-b border-line bg-surface px-3 py-2.5', className)} role="region" aria-label="Gravação da consulta">
@@ -113,12 +133,24 @@ export function RecordingBar({
             ) : null}
             {isRecording ? (
               <span
-                className={cn('ml-auto inline-flex items-center gap-1 text-2xs', transcriptionMode === 'local' ? 'text-state-warn' : 'text-state-ok')}
-                title={transcriptionMode === 'local' ? 'Modo local seguro' : 'Realtime conectado'}
+                className={cn('ml-auto inline-flex items-center gap-1 text-2xs', waitingUpload > 0 ? 'text-state-warn' : 'text-state-ok')}
+                title={transcriptionMode === 'previa' ? 'Blocos de áudio com prévia ao vivo' : 'Blocos de áudio transcritos no servidor'}
               >
-                {transcriptionMode === 'local' ? <CloudOff className="h-3 w-3" aria-hidden="true" /> : <Radio className="h-3 w-3" aria-hidden="true" />}
-                {transcriptionMode === 'local' ? 'Local' : 'Realtime'}
+                {waitingUpload > 0
+                  ? <CloudUpload className="h-3 w-3" aria-hidden="true" />
+                  : transcriptionMode === 'previa'
+                    ? <Radio className="h-3 w-3" aria-hidden="true" />
+                    : <Layers className="h-3 w-3" aria-hidden="true" />}
+                {transcriptionMode === 'previa' ? 'Ao vivo' : 'Blocos'}
               </span>
+            ) : null}
+            {isRecording ? (
+              <span
+                className={cn('h-2 w-2 shrink-0 rounded-full transition-colors', speaking ? 'bg-state-ok' : 'bg-line')}
+                role="img"
+                aria-label={speaking ? 'Fala detectada' : 'Silêncio'}
+                title={speaking ? 'Fala detectada' : 'Silêncio'}
+              />
             ) : null}
           </div>
           <p className="truncate text-2xs text-ink-muted" title={detail}>

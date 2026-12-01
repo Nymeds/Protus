@@ -19,8 +19,10 @@ Decisões registradas: [`docs/decisions/`](docs/decisions/README.md).
 ## Stack
 
 - **Monorepo** npm workspaces: `backend/` e `frontend/` (a raiz só orquestra).
-- **Backend**: Fastify 5, Prisma 6 + SQLite, SDK `openai` 6.49.0 (Responses API), Zod 4, TypeScript
-  (CommonJS). `tsx` em dev, `tsc` no build. Porta **3000**.
+- **Backend**: Fastify 5, Prisma 6 + Postgres 16 (`prisma migrate`), pg-boss (fila com outbox),
+  SDK `openai` 6.49.0 (Responses API), Zod 4, TypeScript (CommonJS). `tsx` em dev, `tsc` no build.
+  Porta **3000**. Código em `src/modules/<módulo>` (rotas e controllers por assunto) e
+  `src/platform/` (outbox, fila, avisos ao vivo); `services/` e `lib/` seguem compartilhados.
 - **Frontend**: Next.js 15 (App Router), React 19, TanStack Query, react-hook-form + Zod 3,
   Tailwind 3, `lucide-react`. Alias `@/` → `src/`. Porta **3001**.
 - **Node 20+** (o Fastify 5 exige; o CI usa Node 22).
@@ -31,9 +33,10 @@ Na raiz:
 
 ```bash
 npm install            # instala os dois workspaces
-npm run db:push        # cria/atualiza o SQLite (backend/prisma/dev.db)
+npm run setup          # Postgres no Docker + migrações + seed com dados fictícios
+npm run db:migrate     # mudou o schema? gera e aplica uma migração nova (nunca edite uma já aplicada)
 npm run db:generate    # regenera o Prisma Client depois de mexer no schema
-npm run dev            # backend (3000) + frontend (3001)
+npm run dev            # backend (3000, com worker embutido) + frontend (3001)
 ```
 
 Validação — rode **tudo** o que se aplica antes de considerar uma mudança pronta:
@@ -41,6 +44,7 @@ Validação — rode **tudo** o que se aplica antes de considerar uma mudança p
 ```bash
 npm run build --workspace=backend     # tsc: o build falha com erro de tipo
 npm test --workspace=backend          # node:test via tsx (não checa tipos; por isso o build acima)
+npm run test:integracao --workspace=backend  # Postgres de verdade (banco pep_test); precisa de npm run db:up
 npm run lint --workspace=frontend     # eslint com --max-warnings=0
 npm test --workspace=frontend         # vitest
 npm run build --workspace=frontend
@@ -65,9 +69,12 @@ Ao criar um arquivo de teste no backend, **inclua-o no script `test`** de `backe
 
 | Quero mexer em... | Comece por |
 |---|---|
-| Endpoints | `backend/src/routes/*.routes.ts` → controller correspondente |
-| Consulta dinâmica (fluxo principal) | `backend/src/controllers/dynamic-consultations.controller.ts` |
-| Início, áudio, transcrição, token realtime | `backend/src/controllers/consultations.controller.ts` |
+| Endpoints | `backend/src/modules/<módulo>/*.routes.ts` → controller do mesmo módulo |
+| Consulta dinâmica (fluxo principal) | `backend/src/modules/consultations/dynamic-consultations.controller.ts` |
+| Início, áudio completo, token da prévia ao vivo | `backend/src/modules/consultations/consultations.controller.ts` |
+| Interpretação incremental (rota e worker) | `modules/consultations/interpretation.ts`, `interpretation.job.ts` |
+| Blocos de áudio, ordem da transcrição, SSE | `backend/src/modules/capture/` |
+| Outbox, fila (pg-boss), avisos ao vivo | `backend/src/platform/` |
 | IA que preenche o formulário e gera a evolução | `backend/src/services/dynamic-clinical-ai.service.ts` |
 | Chamada estruturada à IA (com telemetria) | `backend/src/services/openai-responses.service.ts` |
 | Fornecedores de IA (LLM, transcrição, diarização) | `backend/src/services/ai/providers/` |
@@ -76,21 +83,24 @@ Ao criar um arquivo de teste no backend, **inclua-o no script `test`** de `backe
 | Consentimento, retenção, criptografia | `lib/dynamic-consent-timeline.ts`, `retention.service.ts`, `sensitive-data.service.ts` |
 | Banco | `backend/prisma/schema.prisma` |
 | Tela da consulta | `frontend/src/components/consultation/dynamic/` |
-| Gravação no navegador | `frontend/src/hooks/useRealtimeTranscription.ts` |
+| Gravação no navegador (blocos + VAD) | `frontend/src/hooks/useConsultationCapture.ts`, `src/lib/vad.ts`, `src/lib/audio-block-queue.ts` |
+| Avisos ao vivo no navegador | `frontend/src/hooks/useConsultationEvents.ts` |
 | Chamadas HTTP do front | `frontend/src/services/api.ts`, `dynamic-consultation-api.ts`, `forms-api.ts` |
 
 Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`](docs/wiki/10-mapa-de-funcoes.md).
 
 ## Fluxo da IA (resumo)
 
-1. O navegador grava e transcreve via OpenAI Realtime (`gpt-realtime-whisper`); cada fala
-   concluída vira um `ConsultationTranscriptSegment`. Se o Realtime falhar, o áudio completo é
-   enviado ao fim para `/transcribe` (`gpt-4o-transcribe`, com vocabulário clínico no prompt).
-2. O front chama `/dynamic-reinterpret` (fila em `realtime-interpretation-queue.ts`);
-   `runDynamicInterpretation` → `extractDynamicFormDelta` (modelo `OPENAI_DYNAMIC_INCREMENTAL_MODEL`)
-   → `applyAiOutput`.
-3. Ao gerar a evolução, há uma revisão final com diarização acústica
-   (`gpt-4o-transcribe-diarize` + classificação de papéis) e o modelo `OPENAI_DYNAMIC_FINAL_MODEL`.
+1. O navegador corta a gravação em blocos nas pausas (VAD) e envia cada bloco com SHA-256 para
+   `POST /:id/audio-blocks`. O servidor grava com fsync e registra o bloco e a tarefa de
+   transcrição na mesma transação (outbox). A prévia ao vivo (`gpt-live-transcribe`) é opcional
+   e só mostra texto parcial; nunca vira prontuário.
+2. O worker transcreve cada bloco (`gpt-transcribe`, vocabulário clínico) e anexa os segmentos
+   **na ordem da gravação**; cada segmento registra a tarefa de interpretação
+   (`runDynamicInterpretation` → `extractDynamicFormDelta` → `applyAiOutput`). A tela recebe
+   avisos por SSE (`/:id/events`) e busca o estado atualizado.
+3. Ao gerar a evolução, há uma revisão final com diarização (acústica `gpt-4o-transcribe-diarize`
+   até 26/02/2027; depois, contextual pelo texto) e o modelo `OPENAI_DYNAMIC_FINAL_MODEL`.
 4. `generateDynamicClinicalDocument` gera SOAP/DAP/BIRP com citação literal por seção.
 
 ## Regras que não podem ser quebradas
@@ -122,7 +132,11 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
   `AI_SPEECH_PROVIDER`, `AI_DIARIZATION_PROVIDER`; padrão `openai`). Não crie cliente OpenAI novo
   em service (exceção atual: `medication-reference.service.ts`, que usa `web_search`).
   Chamadas estruturadas passam por `createStructuredResponse` (schema JSON estrito + `store: false`).
-- No SQLite, objetos e listas clínicas são **strings JSON** (`valueJson`, `evidenceJson`...).
+- Objetos e listas clínicas seguem como **strings JSON** (`valueJson`, `evidenceJson`...),
+  herança do SQLite; migrar para `jsonb` é uma mudança futura, por migração.
+- Efeito colateral que precisa acontecer depois de uma gravação (transcrever, interpretar,
+  notificar) entra como `addOutboxEvent` **na mesma transação** e vira tarefa idempotente do
+  worker. Payload de tarefa e de aviso SSE leva só ids e números, nunca conteúdo clínico.
 - Toda rota filtra pelo dono (`request.authUser`); erros voltam como `{ error: '...' }` em pt-BR.
 - Requests tipados com generics do Fastify (`FastifyRequest<{ Params: ... }>`).
 - Testes de IA não chamam a rede: substitua `structuredResponses.create`
@@ -133,20 +147,27 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 - `.env` na **raiz** (modelo em `.env.EXAMPLE`). O backend carrega a raiz e depois
   `backend/.env` por cima. O Next lê só `frontend/.env*`: `NEXT_PUBLIC_API_URL` vai lá ou no
   ambiente do processo, e é embutida no build.
-- `DATABASE_URL` com `file:` relativo é resolvido a partir de `backend/prisma/`.
+- `DATABASE_URL` aponta para o Postgres (padrão do `docker-compose.yml`). URL `file:` antiga
+  do SQLite falha com mensagem explicando a troca.
 - `DATA_ENCRYPTION_KEY` é obrigatória em produção (áudio e documento restrito criptografados).
-- Áudios ficam em `backend/uploads/audio/` (fora do git) e obedecem a política de retenção.
+- Áudios ficam em `backend/uploads/audio/` (blocos em `uploads/audio/blocos/`, fora do git) e
+  obedecem a política de retenção.
 
 ## Armadilhas conhecidas
 
 - `npm test` do backend **não checa tipos**; rode `npm run build --workspace=backend`.
-- O filtro de alucinação por confiança em `speech.service.ts` usa as métricas por segmento do
-  `whisper-1` ou a média dos logprobs do `gpt-4o-transcribe` (padrão). `gpt-4o-transcribe-diarize`
-  será desligado pela OpenAI em **26/02/2027**; a nova diarização está na etapa 4
-  (ver `docs/decisions/0001-evoluir-por-fases.md`).
+- A OpenAI desliga `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` e
+  `gpt-4o-transcribe-diarize` em **26/02/2027**. Os padrões já são `gpt-transcribe` (arquivo) e
+  `gpt-live-transcribe` (prévia ao vivo). Nenhum dos dois separa falantes: a diarização padrão
+  passa sozinha para a contextual nessa data (ver `docs/decisions/0004-captura-e-infraestrutura.md`).
+- O filtro de alucinação por confiança em `speech.service.ts` só tem métricas com `whisper-1` e
+  `gpt-4o-transcribe` (logprobs). Com `gpt-transcribe` sobra a lista de frases típicas de
+  alucinação; a eval de transcrição (`npm run eval:transcricao`) mede o efeito.
 - As capturas de tela do e2e (`frontend/e2e/*-snapshots`) foram geradas no Windows; em Linux
   os testes visuais divergem.
 - `schema.prisma` ainda tem colunas fixas legadas em `Consultation` (`chiefComplaint`,
   `subjective`...). O runtime dinâmico não as usa; não escreva nelas.
-- A pasta `prisma/migrations` tem só a migração inicial; o schema atual é aplicado com
-  `db push`. Migrações versionadas chegam com a troca para Postgres.
+- Migrações ficam em `backend/prisma/migrations` (Postgres). Mudou o schema: `npm run db:migrate`
+  com um nome descritivo; nunca edite uma migração já aplicada.
+- O worker roda embutido na API por padrão. Com `JOBS_WORKER=desligado`, blocos de áudio são
+  guardados, mas ninguém os transcreve: a tela avisa que há trechos pendentes.

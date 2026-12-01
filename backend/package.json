@@ -5,13 +5,19 @@
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "test": "tsx --test src/lib/validation.test.ts src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/dynamic-clinical-ai.precision.test.ts src/services/ai/precision.test.ts src/services/speech.service.test.ts src/services/ai-providers.test.ts src/evals/evals.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts",
+    "worker": "tsx src/worker.ts",
+    "start:worker": "node dist/worker.js",
+    "test": "tsx --test src/lib/validation.test.ts src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/dynamic-clinical-ai.precision.test.ts src/services/ai/precision.test.ts src/services/speech.service.test.ts src/services/ai-providers.test.ts src/evals/evals.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts src/services/ai/transcript-segmentation.test.ts src/modules/consultations/turn-roles.test.ts src/platform/platform.test.ts src/modules/capture/audio-blocks.test.ts",
+    "test:integracao": "tsx --test src/integration/captura.integration.test.ts",
     "eval": "tsx src/scripts/run-evals.ts",
     "eval:psychology": "tsx src/scripts/run-evals.ts --suite psicologia-bordas,psicologia",
     "eval:transcricao": "tsx src/scripts/run-transcription-eval.ts",
     "db:generate": "prisma generate",
-    "db:push": "prisma db push",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:seed": "tsx src/scripts/seed.ts",
+    "db:reset": "prisma migrate reset --force --skip-seed && tsx src/scripts/seed.ts"
   },
   "engines": {
     "node": ">=20"
@@ -24,11 +30,14 @@
     "fastify": "^5.12.8",
     "form-data": "^4.0.1",
     "openai": "6.49.0",
+    "pg": "^8.23.1",
+    "pg-boss": "^10.4.2",
     "pino-pretty": "^13.1.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.10.7",
+    "@types/pg": "^8.23.1",
     "prisma": "^6.2.1",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3"

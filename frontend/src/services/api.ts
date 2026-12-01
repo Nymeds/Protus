@@ -15,8 +15,9 @@ import {
   ScheduleSettingsResponse,
   ScheduleSlotsResponse,
   RealtimeClientSecretResponse,
-  RealtimeTranscriptAppendResponse,
-  TranscribeResponse,
+  AudioBlockMetadata,
+  AudioBlockUploadResponse,
+  CaptureStatus,
 } from '@/types'
 import { notifySessionExpired } from './client-session'
 
@@ -213,32 +214,38 @@ export const api = {
       request<Consultation>(`/api/consultations/${id}/start`, { method: 'POST' }),
     get: (id: string) => request<Consultation>(`/api/consultations/${id}`),
 
-    transcribeChunk: async (id: string, audioBlob: Blob): Promise<TranscribeResponse> => {
-      const formData = new FormData()
-      formData.append('audio', audioBlob, 'chunk.webm')
-      const res = await fetch(buildUrl(`/api/consultations/${id}/transcribe`), {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-        cache: 'no-store',
-      })
-      if (!res.ok) return parseError(res)
-      return res.json()
-    },
-
     createRealtimeToken: (id: string) =>
       request<RealtimeClientSecretResponse>(`/api/consultations/${id}/realtime-token`, {
         method: 'POST',
       }),
 
-    appendRealtimeTranscript: (
+    /**
+     * Envia um bloco da gravação. Os campos vão antes do arquivo para o servidor
+     * validá-los sem ler o áudio inteiro. 201 ou 200 (reenvio) confirmam o bloco.
+     */
+    uploadAudioBlock: async (
       id: string,
-      data: { itemId: string; text: string; payload?: Record<string, unknown> }
-    ) =>
-      request<RealtimeTranscriptAppendResponse>(`/api/consultations/${id}/realtime-transcript`, {
+      blob: Blob,
+      metadata: AudioBlockMetadata,
+      signal?: AbortSignal
+    ): Promise<AudioBlockUploadResponse> => {
+      const formData = new FormData()
+      Object.entries(metadata).forEach(([key, value]) => formData.append(key, String(value)))
+      formData.append('audio', blob, `bloco-${metadata.sequence}.webm`)
+      const res = await fetch(buildUrl(`/api/consultations/${id}/audio-blocks`), {
         method: 'POST',
-        body: JSON.stringify(data),
-      }),
+        body: formData,
+        credentials: 'include',
+        cache: 'no-store',
+        signal,
+      })
+      if (!res.ok) return parseError(res)
+      return res.json()
+    },
+
+    captureStatus: (id: string) => request<CaptureStatus>(`/api/consultations/${id}/capture`),
+
+    eventsUrl: (id: string) => `${BASE}/api/consultations/${id}/events`,
 
     saveAudio: async (id: string, audioBlob: Blob): Promise<{ audioPath: string }> => {
       const formData = new FormData()

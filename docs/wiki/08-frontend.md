@@ -66,7 +66,8 @@ Proteção de rota: [middleware.ts:11](../../frontend/src/middleware.ts#L11) (re
 | Arquivo | Export | Papel |
 |---------|--------|-------|
 | [useDynamicConsultation.ts](../../frontend/src/hooks/useDynamicConsultation.ts) | `useDynamicConsultation` [:36](../../frontend/src/hooks/useDynamicConsultation.ts#L36) | **Estado da consulta**: carrega runtime, mantém valores locais por documento, faz **merge** do servidor com mudanças pendentes, **autosave** com debounce e **fila serial** por campo (revisão otimista) |
-| [useRealtimeTranscription.ts](../../frontend/src/hooks/useRealtimeTranscription.ts) | `useRealtimeTranscription` [:39](../../frontend/src/hooks/useRealtimeTranscription.ts#L39) | Microfone, WebRTC Realtime, fallback local, callbacks de transcrição |
+| [useConsultationCapture.ts](../../frontend/src/hooks/useConsultationCapture.ts) | `useConsultationCapture` | Microfone, áudio completo, blocos cortados pelo VAD ([lib/vad.ts](../../frontend/src/lib/vad.ts)) e enviados pela fila com hash ([lib/audio-block-queue.ts](../../frontend/src/lib/audio-block-queue.ts)), prévia ao vivo opcional (Realtime) |
+| [useConsultationEvents.ts](../../frontend/src/hooks/useConsultationEvents.ts) | `useConsultationEvents` | Avisos ao vivo por SSE (`EventSource` com cookie); a tela busca o runtime ao receber |
 | [usePersistentState.ts](../../frontend/src/hooks/usePersistentState.ts) | `usePersistentState` [:5](../../frontend/src/hooks/usePersistentState.ts#L5) | Estado espelhado em `localStorage` |
 
 ## Componentes da consulta · [components/consultation/dynamic/](../../frontend/src/components/consultation/dynamic/)
@@ -93,7 +94,6 @@ A tela da consulta é um espaço de trabalho em **três painéis**:
 | [ConsultationStartDialog.tsx](../../frontend/src/components/consultation/dynamic/ConsultationStartDialog.tsx) | Diálogo de início (conflitos de consulta ativa) |
 | [RecordingBar.tsx](../../frontend/src/components/consultation/RecordingBar.tsx) | Controle de gravação (botão, tempo, modo, pendências) |
 | [dynamic-voice-readiness.ts](../../frontend/src/components/consultation/dynamic/dynamic-voice-readiness.ts) | Prontidão de voz/consentimento (lógica pura) |
-| [realtime-interpretation-queue.ts](../../frontend/src/components/consultation/dynamic/realtime-interpretation-queue.ts) | Enfileira reinterpretações durante a fala |
 
 ### Revisão rápida pelo teclado · [useReviewShortcuts.ts](../../frontend/src/hooks/useReviewShortcuts.ts)
 

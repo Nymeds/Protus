@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { writeFile, mkdir, readFile, unlink } from 'fs/promises'
+import { writeFile, mkdir, readFile, unlink, open as openFile } from 'fs/promises'
 import path from 'path'
 import { protectAudioBuffer, revealAudioBuffer } from './sensitive-data.service'
 import { aiProviders, SpeechSegment } from './ai/providers'
@@ -128,6 +128,34 @@ export async function saveFullAudio(
   const filename = `${consultationId}_${Date.now()}_${randomUUID()}.${ext}${protectedAudio.encrypted ? '.enc' : ''}`
   const filePath = path.join(UPLOADS_DIR, filename)
   await writeFile(filePath, protectedAudio.data)
+  return { filePath, encrypted: protectedAudio.encrypted }
+}
+
+/**
+ * Grava um bloco da captura e so retorna depois do fsync: a confirmacao ao cliente
+ * significa que o bloco ja esta em disco. Arquivo novo a cada chamada (sem sobrescrever).
+ */
+export async function saveAudioBlockFile(
+  consultationId: string,
+  captureSessionId: string,
+  sequence: number,
+  audioBuffer: Buffer,
+  mimeType: string
+): Promise<{ filePath: string; encrypted: boolean }> {
+  const safeId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'x'
+  const directory = path.join(UPLOADS_DIR, 'blocos', safeId(consultationId))
+  await mkdir(directory, { recursive: true })
+  const ext = mimeType.includes('ogg') ? 'ogg' : mimeType.includes('mp4') ? 'm4a' : 'webm'
+  const protectedAudio = protectAudioBuffer(audioBuffer)
+  const filename = `${safeId(captureSessionId)}_${String(sequence).padStart(5, '0')}_${randomUUID()}.${ext}${protectedAudio.encrypted ? '.enc' : ''}`
+  const filePath = path.join(directory, filename)
+  const handle = await openFile(filePath, 'wx')
+  try {
+    await handle.writeFile(protectedAudio.data)
+    await handle.sync()
+  } finally {
+    await handle.close()
+  }
   return { filePath, encrypted: protectedAudio.encrypted }
 }
 

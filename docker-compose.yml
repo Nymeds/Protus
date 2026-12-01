@@ -1,0 +1,25 @@
+# Infraestrutura local de desenvolvimento. Sobe com `npm run db:up` (ou `docker compose up -d`).
+# As credenciais abaixo são só de desenvolvimento e precisam bater com DATABASE_URL no .env.
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: protus-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: pep
+      POSTGRES_PASSWORD: pep_dev
+      POSTGRES_DB: pep
+    ports:
+      - "${PEP_DB_PORT:-5432}:5432"
+    volumes:
+      - protus-pgdata:/var/lib/postgresql/data
+      # Cria o banco de testes de integração (pep_test) na primeira subida.
+      - ./backend/prisma/docker-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pep -d pep"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  protus-pgdata:

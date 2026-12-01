@@ -2,13 +2,17 @@
 
 [← Voltar ao índice](README.md)
 
-Prisma 6 + SQLite. Schema: [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma).
-Acesso **sempre** via `getPrisma()` ([lib/prisma.ts:29](../../backend/src/lib/prisma.ts#L29)).
-Após mexer no schema: `npm run db:push` **e** `npm run db:generate`.
+Prisma 6 + Postgres 16. Schema: [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma);
+migrações em [backend/prisma/migrations](../../backend/prisma/migrations).
+Acesso **sempre** via `getPrisma()` ([lib/prisma.ts](../../backend/src/lib/prisma.ts)).
+Após mexer no schema: `npm run db:migrate` (gera e aplica uma migração nova). Nunca edite uma
+migração já aplicada. O banco local sobe com `npm run db:up` (docker compose) e o seed com
+dados fictícios com `npm run db:seed`.
 
-> SQLite não tem tipos ricos: arrays/objetos clínicos são gravados como **string JSON**
-> (`valueJson`, `evidenceJson`, `payloadJson`, `contentJson`, `snapshot`…). O conteúdo do documento
-> **restrito** é criptografado em repouso (`protectSensitiveText`).
+> Arrays/objetos clínicos continuam gravados como **string JSON** (`valueJson`, `evidenceJson`,
+> `payloadJson`, `contentJson`, `snapshot`…), herança do SQLite; trocar por `jsonb` é uma
+> migração futura. O conteúdo do documento **restrito** é criptografado em repouso
+> (`protectSensitiveText`). A fila do pg-boss mora no schema `pgboss` do mesmo banco.
 
 ## Mapa de relacionamentos (essencial)
 
@@ -93,6 +97,8 @@ Consultation ─┬─ ConsultationDocument ── ConsultationFieldValue ──
 |-------|-------|----------------|
 | `RetentionDeletionEvent` | [:487](../../backend/prisma/schema.prisma#L487) | Trilha imutável das exclusões do motor de retenção |
 | `AccessAuditEvent` | [:505](../../backend/prisma/schema.prisma#L505) | Auditoria de leitura sensível (sem conteúdo clínico) |
+| `AudioBlock` | [:641](../../backend/prisma/schema.prisma#L641) | Bloco da captura: sessão, sequência, hash, arquivo, estado (`armazenado`, `transcrito`, `sem_fala`, `falhou`, `atrasado`), texto protegido até virar segmento, prazo de retenção |
+| `OutboxEvent` | [:678](../../backend/prisma/schema.prisma#L678) | Tarefas registradas na mesma transação da mudança e publicadas depois no pg-boss. Payload só com ids |
 | `PendingAudioDeletion` | [:519](../../backend/prisma/schema.prisma#L519) | Fila durável para apagar o arquivo de áudio fora da transação do banco |
 
 ## Invariantes importantes
@@ -106,7 +112,11 @@ Consultation ─┬─ ConsultationDocument ── ConsultationFieldValue ──
 ## Comandos
 
 ```bash
-npm run db:push       # aplica o schema ao SQLite
+npm run db:up         # sobe o Postgres 16 (docker compose)
+npm run db:deploy     # aplica as migrações pendentes
+npm run db:migrate    # cria uma migração nova a partir do schema (desenvolvimento)
+npm run db:seed       # usuário de demonstração e dados fictícios
+npm run db:reset      # apaga tudo, reaplica as migrações e roda o seed
 npm run db:generate   # regenera o Prisma Client
 npm run db:studio     # abre o Prisma Studio
 ```

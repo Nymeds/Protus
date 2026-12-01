@@ -1,27 +1,24 @@
 import { PrismaClient } from '@prisma/client'
-import path from 'path'
 
-// Diretório do schema do Prisma: backend/prisma.
-// __dirname aqui é backend/src/lib, então sobe dois níveis até backend/ e entra em prisma/.
-const PRISMA_DIR = path.resolve(__dirname, '../../prisma')
+/**
+ * URL padrão do Postgres local criado pelo docker-compose.yml da raiz. Só vale para
+ * desenvolvimento: em produção DATABASE_URL é obrigatória.
+ */
+export const DEV_DATABASE_URL = 'postgresql://pep:pep_dev@localhost:5432/pep'
 
-// Resolve a URL do banco respeitando DATABASE_URL. Caminhos relativos de "file:" são
-// ancorados em backend/prisma/ (mesma regra do `prisma db push`) — e NÃO no CWD — para
-// que runtime e CLI usem sempre o MESMO arquivo, independente de onde o backend foi iniciado.
-// Sem DATABASE_URL, cai no padrão backend/prisma/dev.db.
-function resolveDatabaseUrl(): string {
-  const fromEnv = process.env.DATABASE_URL?.trim()
-
+export function resolveDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
+  const fromEnv = env.DATABASE_URL?.trim()
   if (fromEnv?.startsWith('file:')) {
-    const filePath = fromEnv.slice('file:'.length)
-    const abs = path.isAbsolute(filePath) ? filePath : path.resolve(PRISMA_DIR, filePath)
-    return `file:${abs}`
+    throw new Error(
+      'DATABASE_URL ainda aponta para o SQLite (file:...). O projeto usa Postgres 16: ' +
+      'rode `npm run db:up` e copie DATABASE_URL do .env.EXAMPLE.'
+    )
   }
-
-  // Outros providers (postgres, mysql, ...) ou string já absoluta: usa como veio.
   if (fromEnv) return fromEnv
-
-  return `file:${path.resolve(PRISMA_DIR, 'dev.db')}`
+  if (env.NODE_ENV === 'production') {
+    throw new Error('DATABASE_URL e obrigatoria em producao')
+  }
+  return DEV_DATABASE_URL
 }
 
 let _prisma: PrismaClient | null = null
@@ -33,4 +30,11 @@ export function getPrisma(): PrismaClient {
     })
   }
   return _prisma
+}
+
+export async function disconnectPrisma() {
+  if (_prisma) {
+    await _prisma.$disconnect()
+    _prisma = null
+  }
 }

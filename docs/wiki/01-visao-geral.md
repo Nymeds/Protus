@@ -17,7 +17,7 @@ falante autorizado e citação literal. O que não passa vai para **quarentena**
 
 | Camada | Tecnologias | Porta |
 |--------|-------------|-------|
-| **Backend** | Fastify 5, Prisma 6 + SQLite, SDK OpenAI (Responses API), TypeScript/CommonJS, `tsx` (dev) / `tsc` (build) | **3000** |
+| **Backend** | Fastify 5, Prisma 6 + Postgres 16 (`prisma migrate`), pg-boss (outbox e fila), SDK OpenAI (Responses API), TypeScript/CommonJS, `tsx` (dev) / `tsc` (build) | **3000** |
 | **Frontend** | Next.js 15 (App Router), React 19, TanStack Query, Tailwind 3, `lucide-react`, TypeScript/ESNext (alias `@/` → `src/`) | **3001** |
 | **Monorepo** | npm workspaces (`backend`, `frontend`; raiz orquestra com `concurrently`) | — |
 
@@ -32,12 +32,13 @@ Navegador (Next.js :3001)
    ▼
 API Fastify (:3000)
    ├── onRequest: autentica JWT e injeta request.authUser        (app.ts)
-   ├── routes/       — só path → handler
-   ├── controllers/  — HTTP, valida dono, orquestra, persiste
+   ├── modules/<m>/  — rotas e controllers por assunto (auth, patients, schedule,
+   │                   forms, consultations, capture, retention)
+   ├── platform/     — outbox, fila pg-boss, avisos ao vivo (SSE + LISTEN/NOTIFY)
    ├── services/     — IA (OpenAI), diarização, retenção, cripto, formulários
    └── lib/          — prisma, auth, agenda, consentimento, feriados
    ▼
-Prisma → SQLite (backend/prisma/dev.db)
+Prisma → Postgres 16          Worker (embutido ou `npm run worker`): transcreve blocos, interpreta
 ```
 
 Caminho típico de uma requisição:

@@ -1,6 +1,8 @@
 import { buildServer } from './app'
 import { startRetentionWorker } from './services/retention.service'
 import { hasSensitiveDataEncryption } from './services/sensitive-data.service'
+import { startApiBackground, startWorkerBackground, workerModeFromEnv } from './platform/runtime'
+import { disconnectPrisma } from './lib/prisma'
 
 const server = buildServer()
 
@@ -11,7 +13,23 @@ const start = async () => {
     }
     const port = Number(process.env.PORT) || 3000
     let stopRetentionWorker: () => void = () => undefined
-    server.addHook('onClose', async () => stopRetentionWorker())
+    const stops: Array<() => Promise<void> | void> = []
+    server.addHook('onClose', async () => {
+      stopRetentionWorker()
+      for (const stop of stops.reverse()) await stop()
+      await disconnectPrisma()
+    })
+
+    const apiBackground = startApiBackground(server.log)
+    stops.push(apiBackground.stop)
+    const workerMode = workerModeFromEnv()
+    if (workerMode === 'embutido') {
+      const worker = await startWorkerBackground(server.log)
+      stops.push(worker.stop)
+    } else {
+      server.log.info(`Worker ${workerMode}: a API nao executa tarefas em segundo plano`)
+    }
+
     await server.listen({ port, host: '0.0.0.0' })
     stopRetentionWorker = startRetentionWorker((error) => {
       server.log.error(error, 'Falha no ciclo de retencao segura')
@@ -21,6 +39,12 @@ const start = async () => {
     server.log.error(err)
     process.exit(1)
   }
+}
+
+for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(signal, () => {
+    void server.close().finally(() => process.exit(0))
+  })
 }
 
 start()

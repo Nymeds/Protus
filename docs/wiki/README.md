@@ -33,20 +33,20 @@ evidência literal. Tudo em português do Brasil.
 > Página completa: [Mapa de funções](10-mapa-de-funcoes.md).
 
 - **A função que interpreta a fala e preenche o formulário?**
-  Gatilho HTTP `reinterpretDynamicConsultation` ([dynamic-consultations.controller.ts:1953](../../backend/src/controllers/dynamic-consultations.controller.ts#L1958))
-  → orquestrador `runDynamicInterpretation` ([:1771](../../backend/src/controllers/dynamic-consultations.controller.ts#L1771))
-  → extração pela IA `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:1276](../../backend/src/services/dynamic-clinical-ai.service.ts#L1276))
-  → gravação nos campos `applyAiOutput` ([:1614](../../backend/src/controllers/dynamic-consultations.controller.ts#L1614)).
+  Gatilho HTTP `reinterpretDynamicConsultation` ([dynamic-consultations.controller.ts:1209](../../backend/src/modules/consultations/dynamic-consultations.controller.ts#L1209))
+  → orquestrador `runDynamicInterpretation` ([:409](../../backend/src/modules/consultations/interpretation.ts#L409))
+  → extração pela IA `extractDynamicFormDelta` ([dynamic-clinical-ai.service.ts:1302](../../backend/src/services/dynamic-clinical-ai.service.ts#L1302))
+  → gravação nos campos `applyAiOutput` ([:251](../../backend/src/modules/consultations/interpretation.ts#L251)).
 
 - **Quem decide se uma voz pode preencher o campo?**
-  `canUseSegmentForAutomaticFormFill` ([dynamic-clinical-ai.service.ts:741](../../backend/src/services/dynamic-clinical-ai.service.ts#L741)).
+  `canUseSegmentForAutomaticFormFill` ([dynamic-clinical-ai.service.ts:767](../../backend/src/services/dynamic-clinical-ai.service.ts#L767)).
 
 - **Onde a IA gera a evolução SOAP/DAP/BIRP?**
-  `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1877](../../backend/src/services/dynamic-clinical-ai.service.ts#L1877)),
-  disparada por `generateDynamicDocument` ([dynamic-consultations.controller.ts:2030](../../backend/src/controllers/dynamic-consultations.controller.ts#L2036)).
+  `generateDynamicClinicalDocument` ([dynamic-clinical-ai.service.ts:1903](../../backend/src/services/dynamic-clinical-ai.service.ts#L1903)),
+  disparada por `generateDynamicDocument` ([dynamic-consultations.controller.ts:1287](../../backend/src/modules/consultations/dynamic-consultations.controller.ts#L1287)).
 
 - **Onde os endpoints são registrados?**
-  [backend/src/app.ts:108](../../backend/src/app.ts#L108) + arquivos em [backend/src/routes/](../../backend/src/routes/).
+  [backend/src/app.ts](../../backend/src/app.ts) + `*.routes.ts` de cada módulo em [backend/src/modules/](../../backend/src/modules/).
 
 - **Onde o frontend chama a API da consulta?**
   [frontend/src/services/dynamic-consultation-api.ts](../../frontend/src/services/dynamic-consultation-api.ts).
@@ -61,7 +61,7 @@ evidência literal. Tudo em português do Brasil.
 
 ```bash
 npm install            # instala os dois workspaces (raiz)
-npm run db:push        # cria/atualiza o SQLite
+npm run setup          # Postgres (docker compose) + migrações + seed fictício
 npm run db:generate    # regenera o Prisma Client após mexer no schema
 npm run dev            # sobe backend (3000) + frontend (3001)
 ```

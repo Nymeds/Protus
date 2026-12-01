@@ -174,4 +174,78 @@ describe('DynamicConversationHistoryModal', () => {
     expect(listVersions).toHaveBeenCalled()
     expect(screen.getByText('Nenhuma alteração pendente.')).toBeInTheDocument()
   })
+
+  it('corrige quem falou em um turno e recarrega a consulta', async () => {
+    const correct = vi
+      .spyOn(dynamicConsultationApi, 'correctTurnRoles')
+      .mockResolvedValue({ turns: [] })
+    const onTurnRolesCorrected = vi.fn().mockResolvedValue(undefined)
+    const runtime = {
+      consultationId: 'consulta-1',
+      participants: [
+        { id: 'p-prof', name: 'Dra. Ana', role: 'profissional', active: true, authorized: true },
+        { id: 'p-pac', name: 'Joao', role: 'paciente', active: true, authorized: true },
+        { id: 'p-mae', name: 'Maria', role: 'responsavel', active: true, authorized: true },
+      ],
+      conversation: {
+        transcript: 'Como ele esta? Ele tem febre desde ontem.',
+        turns: [
+          { speaker: 'Medico', text: 'Como ele esta?', participantId: 'p-prof', roleSource: 'automatico' },
+          { speaker: 'Paciente', text: 'Ele tem febre desde ontem.', participantId: 'p-pac', roleSource: 'automatico' },
+        ],
+        segments: [],
+      },
+    } as unknown as DynamicConsultationRuntime
+    const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <DynamicConversationHistoryModal
+          runtime={runtime}
+          consultationStatus="em_consulta"
+          onClose={vi.fn()}
+          onBeforeVersionCreate={vi.fn().mockResolvedValue(undefined)}
+          onVersionCreated={vi.fn().mockResolvedValue(undefined)}
+          onTurnRolesCorrected={onTurnRolesCorrected}
+        />
+      </QueryClientProvider>
+    )
+
+    const selectors = screen.getAllByLabelText('Quem falou este trecho')
+    expect(selectors).toHaveLength(2)
+    fireEvent.change(selectors[1]!, { target: { value: 'p-mae' } })
+
+    await waitFor(() => expect(onTurnRolesCorrected).toHaveBeenCalled())
+    expect(correct).toHaveBeenCalledWith('consulta-1', { turnIndexes: [1], participantId: 'p-mae' })
+
+    fireEvent.change(selectors[0]!, { target: { value: '__desconhecido' } })
+    await waitFor(() =>
+      expect(correct).toHaveBeenLastCalledWith('consulta-1', { turnIndexes: [0], participantId: null })
+    )
+  })
+
+  it('nao permite corrigir quem falou depois da finalizacao', () => {
+    const runtime = {
+      consultationId: 'consulta-1',
+      participants: [],
+      conversation: {
+        transcript: 'Sim.',
+        turns: [{ speaker: 'Paciente', text: 'Sim.', roleSource: 'automatico' }],
+        segments: [],
+      },
+    } as unknown as DynamicConsultationRuntime
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DynamicConversationHistoryModal
+          runtime={runtime}
+          consultationStatus="finalizado"
+          onClose={vi.fn()}
+          onBeforeVersionCreate={vi.fn().mockResolvedValue(undefined)}
+          onVersionCreated={vi.fn().mockResolvedValue(undefined)}
+          onTurnRolesCorrected={vi.fn()}
+        />
+      </QueryClientProvider>
+    )
+    expect(screen.queryByLabelText('Quem falou este trecho')).toBeNull()
+  })
 })

@@ -7,6 +7,7 @@ import type {
   DynamicConsent,
   DynamicConsentType,
   DynamicConsultationRuntime,
+  DynamicDialogueTurn,
   DynamicFieldUpdateResult,
   DynamicFormVersionChangeResult,
   DynamicFormVersionPreview,
@@ -108,6 +109,16 @@ export const dynamicConsultationApi = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+
+  /** Corrige quem falou em turnos da conversa; null marca como desconhecido. */
+  correctTurnRoles: (
+    consultationId: string,
+    data: { turnIndexes: number[]; participantId: string | null }
+  ) =>
+    request<{ turns: DynamicDialogueTurn[] }>(
+      `/api/consultations/${consultationId}/turns/roles`,
+      { method: 'PATCH', body: JSON.stringify(data) }
+    ),
 
   updateParticipant: (
     consultationId: string,

@@ -1,5 +1,5 @@
 import { createHash } from 'crypto'
-import { buildTranscriptionPrompt } from './ai/transcription-vocabulary'
+import { buildTranscriptionPrompt, transcriptionVocabulary } from './ai/transcription-vocabulary'
 
 interface OpenAIRealtimeSecretPayload {
   value?: string
@@ -21,9 +21,54 @@ function buildSafetyIdentifier(userId: string): string {
   return createHash('sha256').update(userId).digest('hex')
 }
 
+/** Modelo da previa ao vivo. gpt-live-transcribe substitui os modelos desligados em 26/02/2027. */
+export const DEFAULT_REALTIME_TRANSCRIPTION_MODEL = 'gpt-live-transcribe'
+
+/** A previa ao vivo e opcional: OPENAI_REALTIME_PREVIEW=desligado nao abre a sessao. */
+export function realtimePreviewEnabled(env: NodeJS.ProcessEnv = process.env) {
+  return (env.OPENAI_REALTIME_PREVIEW || 'ligado').trim().toLowerCase() !== 'desligado'
+}
+
+/**
+ * Configuracao da transcricao na sessao Realtime. A previa so mostra texto parcial;
+ * o texto que vale para o prontuario vem dos blocos de audio transcritos no servidor.
+ *
+ * gpt-live-transcribe nao aceita deteccao de turno do servidor: o navegador confirma
+ * o buffer (input_audio_buffer.commit) nas pausas detectadas pelo VAD local. Usa
+ * `languages` (lista) e `keywords` no lugar de `language`.
+ */
+export function buildRealtimeTranscriptionSession(model: string, env: NodeJS.ProcessEnv = process.env) {
+  const prompt = env.OPENAI_REALTIME_TRANSCRIPTION_PROMPT === 'desligado'
+    ? {}
+    : { prompt: buildTranscriptionPrompt() }
+  const live = model.startsWith('gpt-live-transcribe')
+  return {
+    type: 'transcription',
+    audio: {
+      input: {
+        transcription: live
+          ? {
+              model,
+              languages: ['pt'],
+              keywords: transcriptionVocabulary().slice(0, 100),
+              delay: env.OPENAI_REALTIME_TRANSCRIPTION_DELAY || 'low',
+              ...prompt,
+            }
+          : {
+              model,
+              language: 'pt',
+              delay: env.OPENAI_REALTIME_TRANSCRIPTION_DELAY || 'medium',
+              ...prompt,
+            },
+        ...(live ? { turn_detection: null } : {}),
+      },
+    },
+  }
+}
+
 export async function createRealtimeClientSecret(userId: string): Promise<RealtimeClientSecret> {
   const apiKey = process.env.OPENAI_API_KEY
-  const transcriptionModel = process.env.OPENAI_REALTIME_TRANSCRIPTION_MODEL || 'gpt-realtime-whisper'
+  const transcriptionModel = process.env.OPENAI_REALTIME_TRANSCRIPTION_MODEL || DEFAULT_REALTIME_TRANSCRIPTION_MODEL
   if (!apiKey) {
     throw new Error('OPENAI_API_KEY nao configurada')
   }
@@ -40,23 +85,7 @@ export async function createRealtimeClientSecret(userId: string): Promise<Realti
         anchor: 'created_at',
         seconds: 600,
       },
-      session: {
-        type: 'transcription',
-        audio: {
-          input: {
-            transcription: {
-              model: transcriptionModel,
-              language: 'pt',
-              delay: 'medium',
-              // Vocabulario clinico (medicamentos e termos) reduz erros de grafia.
-              // Pode ser desligado com OPENAI_REALTIME_TRANSCRIPTION_PROMPT=desligado.
-              ...(process.env.OPENAI_REALTIME_TRANSCRIPTION_PROMPT === 'desligado'
-                ? {}
-                : { prompt: buildTranscriptionPrompt() }),
-            },
-          },
-        },
-      },
+      session: buildRealtimeTranscriptionSession(transcriptionModel),
     }),
   })
 

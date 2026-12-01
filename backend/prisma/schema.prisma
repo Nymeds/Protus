@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -281,6 +281,7 @@ model Consultation {
   generatedDocuments      GeneratedClinicalDocument[]
   medicationReferences    MedicationReferenceRecord[]
   retentionDeletionEvents RetentionDeletionEvent[]
+  audioBlocks             AudioBlock[]
 
   @@index([userId, scheduledAt])
   @@index([userId, status])
@@ -632,4 +633,59 @@ model AiRun {
   @@index([userId, createdAt])
   @@index([consultationId])
   @@index([operation, promptVersion])
+}
+
+// Bloco de audio da captura: confirmado ao cliente somente depois de gravado em disco
+// com hash verificado. O texto transcrito fica protegido (criptografado em producao) e
+// vira ConsultationTranscriptSegment na ordem da gravacao.
+model AudioBlock {
+  id               String    @id @default(cuid())
+  consultationId   String
+  // Cada gravacao (iniciar/parar) e uma sessao; a ordem e (inicio da sessao, sequencia).
+  captureSessionId String
+  sessionStartedAt DateTime
+  sequence         Int
+  startOffsetMs    Int
+  durationMs       Int
+  mimeType         String
+  sizeBytes        Int
+  sha256           String
+  storagePath      String    @unique
+  encrypted        Boolean   @default(false)
+  // armazenado | transcrito | sem_fala | falhou
+  status           String    @default("armazenado")
+  transcriptText   String?
+  transcriptModel  String?
+  segmentId        String?
+  appendedAt       DateTime?
+  attempts         Int       @default(0)
+  lastError        String?
+  // Mesmo prazo do audio da consulta (politica de retencao); nulo com retencao legal.
+  deleteAt         DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  consultation Consultation @relation(fields: [consultationId], references: [id], onDelete: Cascade)
+
+  @@unique([consultationId, captureSessionId, sequence])
+  @@index([consultationId, status])
+  @@index([consultationId, appendedAt])
+  @@index([deleteAt])
+}
+
+// Outbox: o evento nasce na mesma transacao da alteracao de origem e e publicado depois
+// na fila (pg-boss). O payload leva so referencias (ids), nunca conteudo clinico.
+model OutboxEvent {
+  id           String    @id @default(cuid())
+  topic        String
+  aggregateId  String
+  payloadJson  String
+  singletonKey String?
+  attempts     Int       @default(0)
+  lastError    String?
+  createdAt    DateTime  @default(now())
+  publishedAt  DateTime?
+
+  @@index([publishedAt, createdAt])
+  @@index([aggregateId, createdAt])
 }

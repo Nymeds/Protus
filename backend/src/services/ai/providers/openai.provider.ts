@@ -108,12 +108,20 @@ function audioExtension(mimeType: string) {
 }
 
 /**
- * Modelo padrao de transcricao por arquivo. O whisper-1 sera desligado pela
- * OpenAI em 26/02/2027; o padrao passa a ser gpt-4o-transcribe, que aceita
- * vocabulario no prompt e devolve logprobs para o filtro de confianca.
- * OPENAI_TRANSCRIPTION_MODEL=whisper-1 continua funcionando ate la.
+ * Data em que a OpenAI desliga whisper-1, gpt-4o-transcribe, gpt-4o-mini-transcribe e
+ * gpt-4o-transcribe-diarize. Substitutos indicados: gpt-transcribe (arquivo) e
+ * gpt-live-transcribe (ao vivo). Nenhum dos dois devolve rotulos de falante.
  */
-export const DEFAULT_TRANSCRIPTION_MODEL = 'gpt-4o-transcribe'
+export const OPENAI_LEGACY_AUDIO_SHUTDOWN = new Date('2027-02-26T00:00:00.000Z')
+
+/** Modelo padrao de transcricao por arquivo (blocos da captura e revisao). */
+export const DEFAULT_TRANSCRIPTION_MODEL = 'gpt-transcribe'
+
+/** whisper-1 e gpt-4o-*-transcribe: desligados pela OpenAI em 26/02/2027. */
+export function isLegacyTranscriptionModel(model: string) {
+  const normalized = model.trim().toLowerCase()
+  return normalized === 'whisper-1' || /^gpt-4o(-mini)?-transcribe/.test(normalized)
+}
 
 /** Media dos logprobs dos tokens: confianca do trecho para o filtro de alucinacao. */
 export function averageLogprob(logprobs: Array<{ logprob?: number }> | undefined) {
@@ -124,13 +132,41 @@ export function averageLogprob(logprobs: Array<{ logprob?: number }> | undefined
   return values.reduce((total, value) => total + value, 0) / values.length
 }
 
+/**
+ * Parametros por familia de modelo:
+ * - whisper-1: verbose_json com metricas por segmento e `language`;
+ * - gpt-4o-*-transcribe: json com logprobs e `language`;
+ * - gpt-transcribe (atual): json com `languages` (lista) e `keywords`. A documentacao
+ *   nao promete logprobs; o filtro de alucinacao fica so com a lista de frases.
+ */
+export function buildTranscriptionRequest(
+  model: string,
+  input: { language: string; prompt?: string; keywords?: string[] }
+) {
+  const base = {
+    model,
+    temperature: 0,
+    ...(input.prompt ? { prompt: input.prompt } : {}),
+  }
+  if (model.includes('whisper')) {
+    return { ...base, language: input.language, response_format: 'verbose_json' }
+  }
+  if (isLegacyTranscriptionModel(model)) {
+    return { ...base, language: input.language, response_format: 'json', include: ['logprobs'] }
+  }
+  return {
+    ...base,
+    languages: [input.language],
+    response_format: 'json',
+    ...(input.keywords?.length ? { keywords: input.keywords.slice(0, 100) } : {}),
+  }
+}
+
 export const openaiSpeechProvider: SpeechProvider = {
   name: 'openai',
   async transcribe(input) {
     requireApiKey()
     const model = process.env.OPENAI_TRANSCRIPTION_MODEL || DEFAULT_TRANSCRIPTION_MODEL
-    // whisper-1 devolve segmentos com metricas; os modelos gpt-4o-*-transcribe
-    // devolvem texto e, com include=logprobs, a confianca de cada token.
     const verbose = model.includes('whisper')
     const file = await toFile(input.audio, `segmento.${audioExtension(input.mimeType)}`, {
       type: input.mimeType,
@@ -138,12 +174,7 @@ export const openaiSpeechProvider: SpeechProvider = {
 
     const transcription = await getOpenAI().audio.transcriptions.create({
       file,
-      model,
-      language: input.language,
-      ...(input.prompt ? { prompt: input.prompt } : {}),
-      temperature: 0,
-      response_format: verbose ? 'verbose_json' : 'json',
-      ...(verbose ? {} : { include: ['logprobs'] }),
+      ...buildTranscriptionRequest(model, input),
     } as never) as unknown
 
     if (typeof transcription === 'string') return { model, text: transcription }
@@ -177,13 +208,26 @@ export const openaiSpeechProvider: SpeechProvider = {
   },
 }
 
+/**
+ * Diarizacao acustica da OpenAI (gpt-4o-transcribe-diarize). Funciona ate o
+ * desligamento; depois disso recusa com mensagem clara e o sistema usa a
+ * diarizacao contextual (ver ./index.ts).
+ */
 export const openaiDiarizationProvider: DiarizationProvider = {
   name: 'openai',
+  usesAudio: true,
   async diarize(input) {
     requireApiKey()
     const model = process.env.OPENAI_DIARIZATION_MODEL || 'gpt-4o-transcribe-diarize'
+    if (model === 'gpt-4o-transcribe-diarize' && Date.now() >= OPENAI_LEGACY_AUDIO_SHUTDOWN.getTime()) {
+      throw new Error(
+        'gpt-4o-transcribe-diarize foi desligado pela OpenAI em 26/02/2027. ' +
+        'Use AI_DIARIZATION_PROVIDER=contextual ou outro fornecedor acustico.'
+      )
+    }
+    if (!input.audio) throw new Error('A diarizacao acustica precisa do audio da consulta')
     const response = await getOpenAI().audio.transcriptions.create({
-      file: await toFile(input.audio, input.filename),
+      file: await toFile(input.audio, input.filename || 'consulta.webm'),
       model,
       response_format: 'diarized_json',
       chunking_strategy: 'auto',

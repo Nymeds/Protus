@@ -260,19 +260,32 @@ export interface DeltaExtractionResult {
   shadow?: boolean
 }
 
-export interface TranscribeResponse {
-  chunkTranscript: string
-  fullTranscript: string | null
-}
-
 export interface RealtimeClientSecretResponse {
   value: string
   expiresAt: number | null
 }
 
-export interface RealtimeTranscriptAppendResponse {
-  appendedText: string
-  fullTranscript: string | null
+/** Metadados de um bloco da gravação, enviados junto com o áudio. */
+export interface AudioBlockMetadata {
+  captureSessionId: string
+  sessionStartedAt: string
+  sequence: number
+  startOffsetMs: number
+  durationMs: number
+  sha256: string
+}
+
+export interface AudioBlockUploadResponse {
+  block: { id: string; captureSessionId: string; sequence: number; status: string }
+  duplicate: boolean
+}
+
+/** Situação dos blocos de áudio da consulta no servidor (sem conteúdo). */
+export interface CaptureStatus {
+  blocos: number
+  pendentes: number
+  falhas: number
+  atrasados: number
 }
 
 export interface ConsultationTranscriptSegment {
