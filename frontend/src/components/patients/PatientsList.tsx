@@ -17,6 +17,7 @@ import { calcAge, format } from '../shared/utils'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
+import { formatCpf, formatPhone } from '@/lib/masks'
 
 const PAGE_SIZE = 25
 
@@ -67,6 +68,7 @@ export function PatientsList() {
               id="patient-search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
+              maxLength={120}
               placeholder="Buscar por nome, CPF ou telefone"
               className="form-input pl-9"
               autoComplete="off"
@@ -131,11 +133,11 @@ export function PatientsList() {
                               {hasRisk ? <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-red-500" aria-label="Possui alerta clínico" /> : null}
                               {patient.quickCreated ? <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700">Completar cadastro</span> : null}
                             </div>
-                            <p className="truncate text-sm text-slate-500">{calcAge(patient.birthDate)}{patient.sex ? ` · ${patient.sex}` : ''}{patient.cpf ? ` · CPF ${patient.cpf}` : ''}</p>
+                            <p className="truncate text-sm text-slate-500">{calcAge(patient.birthDate)}{patient.sex ? ` · ${patient.sex}` : ''}{patient.cpf ? ` · CPF ${formatCpf(patient.cpf)}` : ''}</p>
                           </div>
                         </Link>
                       </td>
-                      <td className="px-5 py-2 text-base text-slate-700">{patient.phone || patient.email || <span className="text-slate-400">Não informado</span>}</td>
+                      <td className="px-5 py-2 text-base text-slate-700">{formatPhone(patient.phone) || patient.email || <span className="text-slate-400">Não informado</span>}</td>
                       <td className="px-5 py-2">
                         {hasRisk ? (
                           <div className="min-w-0 text-sm">

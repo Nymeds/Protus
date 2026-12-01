@@ -26,6 +26,7 @@ import {
   WEEKDAY_LABELS,
 } from './calendar-utils'
 import { QuickScheduleModal } from './QuickScheduleModal'
+import { formatPhone } from '@/lib/masks'
 
 export function DashboardContent() {
   const { user } = useSession()
@@ -313,7 +314,7 @@ export function DashboardContent() {
                         </p>
                       </div>
                       <span className="text-xs text-slate-400 whitespace-nowrap">
-                        {patient.quickCreated ? 'Rapido' : patient.phone || '—'}
+                        {patient.quickCreated ? 'Rapido' : formatPhone(patient.phone) || '—'}
                       </span>
                     </Link>
                   )

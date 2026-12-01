@@ -3,12 +3,13 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useForm } from 'react-hook-form'
+import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useSession } from '@/components/providers/SessionProvider'
+import { emailField, LIMITS, personName } from '@/lib/validation'
 
 const HIGHLIGHTS = [
   {
@@ -44,14 +45,23 @@ export function AuthPage({ mode }: Props) {
     return z.object({
       name:
         mode === 'register'
-          ? z.string().min(2, 'Informe o nome completo')
+          ? personName('O nome completo')
           : z.string().optional(),
       suggestedName:
         mode === 'register'
-          ? z.string().min(2, 'Informe como prefere ser chamado(a)')
+          ? z
+              .string()
+              .trim()
+              .min(LIMITS.suggestedName.min, 'Informe como prefere ser chamado(a)')
+              .max(LIMITS.suggestedName.max, `Use no máximo ${LIMITS.suggestedName.max} caracteres`)
           : z.string().optional(),
-      email: z.string().email('Informe um e-mail válido'),
-      password: z.string().min(8, 'A senha deve ter pelo menos 8 caracteres'),
+      email: emailField,
+      password: mode === 'register'
+        ? z
+            .string()
+            .min(LIMITS.password.min, `A senha deve ter pelo menos ${LIMITS.password.min} caracteres`)
+            .max(LIMITS.password.max, `A senha deve ter no máximo ${LIMITS.password.max} caracteres`)
+        : z.string().min(1, 'Informe a senha').max(LIMITS.password.max, 'Senha inválida'),
     })
   }, [mode])
 
@@ -60,7 +70,8 @@ export function AuthPage({ mode }: Props) {
     handleSubmit,
     formState: { errors },
   } = useForm<FormData>({
-    resolver: zodResolver(schema),
+    // O esquema muda conforme o modo; os campos de cadastro ficam opcionais no login.
+    resolver: zodResolver(schema) as unknown as Resolver<FormData>,
     defaultValues:
       mode === 'register'
         ? { suggestedName: '', email: '', password: '', name: '' }
@@ -138,7 +149,7 @@ export function AuthPage({ mode }: Props) {
               <>
                 <div>
                   <label htmlFor="auth-name" className="form-label">Nome completo</label>
-                  <input id="auth-name" {...register('name')} className="form-input" placeholder="Ana Beatriz Souza" autoComplete="name" />
+                  <input id="auth-name" {...register('name')} maxLength={LIMITS.personName.max} className="form-input" placeholder="Ana Beatriz Souza" autoComplete="name" />
                   {errors.name && <p className="text-xs text-red-500 mt-1">{errors.name.message}</p>}
                 </div>
 
@@ -147,6 +158,7 @@ export function AuthPage({ mode }: Props) {
                   <input
                     id="auth-suggested-name"
                     {...register('suggestedName')}
+                    maxLength={LIMITS.suggestedName.max}
                     className="form-input"
                     placeholder="Dra. Ana"
                   />
@@ -162,7 +174,7 @@ export function AuthPage({ mode }: Props) {
 
             <div>
               <label htmlFor="auth-email" className="form-label">E-mail</label>
-              <input id="auth-email" {...register('email')} type="email" className="form-input" autoComplete="email" />
+              <input id="auth-email" {...register('email')} type="email" maxLength={LIMITS.email.max} className="form-input" autoComplete="email" />
               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
             </div>
 
@@ -171,6 +183,7 @@ export function AuthPage({ mode }: Props) {
               <input
                 id="auth-password"
                 {...register('password')}
+                maxLength={LIMITS.password.max}
                 type="password"
                 className="form-input"
                 autoComplete={mode === 'register' ? 'new-password' : 'current-password'}

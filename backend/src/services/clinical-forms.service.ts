@@ -258,10 +258,10 @@ function clinicalLayoutsOverlap(
 
 const fieldValidationSchema = z
   .object({
-    minLength: z.number().int().min(0).max(100000).optional(),
-    maxLength: z.number().int().min(1).max(100000).optional(),
-    min: z.number().finite().optional(),
-    max: z.number().finite().optional(),
+    minLength: z.number().int().min(0).max(20_000).optional(),
+    maxLength: z.number().int().min(1).max(20_000, 'O limite de caracteres de um campo e no maximo 20000').optional(),
+    min: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
+    max: z.number().finite().min(-1_000_000).max(1_000_000).optional(),
   })
   .strict()
   .superRefine((validation, context) => {

@@ -5,6 +5,8 @@ import Link from 'next/link'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarPlus, Search, UserRound, X } from 'lucide-react'
 import { api } from '@/services/api'
+import { formatPhone } from '@/lib/masks'
+import { LIMITS, personNameError } from '@/lib/validation'
 import { isSelectedScheduleSlotAvailable } from '@/services/schedule-slots'
 import { Consultation, Patient } from '@/types'
 import { formatDateHeading, formatDateTimeLabel } from './calendar-utils'
@@ -77,16 +79,21 @@ export function QuickScheduleModal({ open, date, onClose, onBooked }: Props) {
     }
   }, [selectedSlot, slotsQuery.data])
 
+  const quickNameError = search.trim().length >= 2
+    ? personNameError(search, 'O nome do paciente')
+    : null
+
   const canSubmit =
     isSelectedScheduleSlotAvailable(slotsQuery.data?.slots, selectedSlot) &&
-    Boolean(selectedPatient || search.trim().length >= 2) &&
+    Boolean(selectedPatient || (search.trim().length >= 2 && !quickNameError)) &&
     slotsQuery.data?.allowed
 
   const helperLabel = useMemo(() => {
     if (selectedPatient) return `${selectedPatient.name} selecionado`
+    if (quickNameError) return quickNameError
     if (search.trim().length >= 2) return `Cadastro rapido: ${search.trim()}`
     return 'Escolha ou digite um paciente'
-  }, [search, selectedPatient])
+  }, [quickNameError, search, selectedPatient])
 
   if (!open || !date) return null
 
@@ -117,6 +124,7 @@ export function QuickScheduleModal({ open, date, onClose, onBooked }: Props) {
                   setSearch(event.target.value)
                   setSelectedPatient(null)
                 }}
+                maxLength={LIMITS.personName.max}
                 placeholder="Buscar paciente por nome"
                 className="flex-1 text-sm bg-transparent outline-none text-slate-800 placeholder-slate-400"
               />
@@ -157,7 +165,7 @@ export function QuickScheduleModal({ open, date, onClose, onBooked }: Props) {
                         <div>
                           <p className="text-sm font-medium text-slate-800">{patient.name}</p>
                           <p className="text-xs text-slate-500">
-                            {patient.phone || patient.email || (patient.quickCreated ? 'Cadastro rapido' : 'Sem contato informado')}
+                            {formatPhone(patient.phone) || patient.email || (patient.quickCreated ? 'Cadastro rapido' : 'Sem contato informado')}
                           </p>
                         </div>
                         <UserRound className={cn('w-4 h-4', active ? 'text-primary-600' : 'text-slate-300')} />

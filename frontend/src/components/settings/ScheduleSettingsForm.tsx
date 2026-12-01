@@ -21,7 +21,7 @@ const weekdayOptions = [
 const schema = z.object({
   activeWeekDays: z.array(z.number()).min(1, 'Selecione ao menos um dia de atendimento'),
   workOnHolidays: z.boolean(),
-  appointmentDurationMinutes: z.coerce.number().min(10).max(180),
+  appointmentDurationMinutes: z.number().min(10).max(180),
   shifts: z.array(
     z.object({
       id: z.string(),
@@ -29,7 +29,7 @@ const schema = z.object({
       enabled: z.boolean(),
       start: z.string(),
       end: z.string(),
-      slots: z.coerce.number().min(0).max(24),
+      slots: z.number().min(0).max(24),
     })
   ),
 })

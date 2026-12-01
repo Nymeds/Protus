@@ -34,6 +34,7 @@ import {
 import { staleAiValuesAfterFullReconciliation } from '../services/dynamic-ai-reconciliation.service'
 import { protectSensitiveText, revealSensitiveText } from '../services/sensitive-data.service'
 import { recordSensitiveAccess } from '../services/access-audit.service'
+import { personNameSchema } from '../lib/validation'
 
 const CONSENT_TERMS_VERSION = 'clinical-ai-consent-v1'
 const DYNAMIC_AI_PROCESSING_LEASE_MS = 60_000
@@ -1164,7 +1165,12 @@ export async function upsertDynamicParticipant(
       error: 'Registre autorização ou recusa pelo endpoint de consentimentos',
     })
   }
-  if (name && name.length > 120) return reply.status(400).send({ error: 'O nome do participante e muito longo' })
+  if (name) {
+    const parsedName = personNameSchema('o nome do participante').safeParse(name)
+    if (!parsedName.success) {
+      return reply.status(400).send({ error: parsedName.error.issues[0]?.message || 'Nome do participante inválido' })
+    }
+  }
   if (role && !PARTICIPANT_ROLES.has(role)) return reply.status(400).send({ error: 'Papel de participante inválido' })
   if (speakerLabel && speakerLabel.length > 80) return reply.status(400).send({ error: 'O rotulo da voz e muito longo' })
   if (speakerLabel) {

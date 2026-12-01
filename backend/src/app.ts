@@ -5,6 +5,7 @@ import path from 'path'
 import dotenv from 'dotenv'
 import { clearAuthCookie, getTokenFromRequest, verifyJwt } from './lib/auth'
 import { getPrisma } from './lib/prisma'
+import { InputValidationError, validationErrorBody } from './lib/validation'
 import { authRoutes } from './routes/auth.routes'
 import { patientsRoutes } from './routes/patients.routes'
 import { consultationsRoutes } from './routes/consultations.routes'
@@ -113,6 +114,9 @@ export function buildServer() {
   server.register(retentionRoutes, { prefix: '/api/settings/retention' })
 
   server.setErrorHandler((error, request, reply) => {
+    if (error instanceof InputValidationError) {
+      return reply.status(400).send({ ...validationErrorBody(error), requestId: request.id })
+    }
     const normalizedError = error instanceof Error ? error : new Error('Erro interno')
     const candidateStatus = typeof error === 'object' && error && 'statusCode' in error
       ? Number((error as { statusCode?: unknown }).statusCode)

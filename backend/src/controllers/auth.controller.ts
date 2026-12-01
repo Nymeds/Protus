@@ -10,6 +10,13 @@ import {
 } from '../lib/auth'
 import { getDefaultSettingsPayload } from '../lib/schedule'
 import {
+  InputValidationError,
+  loginSchema,
+  parseInput,
+  registerSchema,
+  validationErrorBody,
+} from '../lib/validation'
+import {
   ensureBaseFormTemplatesForUser,
   ensureBaseSpecialties,
   GENERAL_CLINIC_SPECIALTY_CODE,
@@ -28,34 +35,8 @@ interface LoginBody {
   password?: string
 }
 
-function normalizeEmail(value?: string): string {
-  return value?.trim().toLowerCase() || ''
-}
-
-function normalizeText(value?: string): string {
-  return value?.trim() || ''
-}
-
 function validateRegister(body: RegisterBody) {
-  const email = normalizeEmail(body.email)
-  const password = body.password || ''
-  const name = normalizeText(body.name)
-  const suggestedName = normalizeText(body.suggestedName)
-
-  if (!email || !email.includes('@')) {
-    throw new Error('Informe um e-mail válido')
-  }
-  if (password.length < 8) {
-    throw new Error('A senha deve ter pelo menos 8 caracteres')
-  }
-  if (name.length < 2) {
-    throw new Error('Informe o nome completo do usuário')
-  }
-  if (suggestedName.length < 2) {
-    throw new Error('Informe o nome sugerido que será usado nas sessões')
-  }
-
-  return { email, password, name, suggestedName }
+  return parseInput(registerSchema, body)
 }
 
 export async function registerUser(
@@ -114,6 +95,9 @@ export async function registerUser(
 
     return reply.status(201).send({ user })
   } catch (error) {
+    if (error instanceof InputValidationError) {
+      return reply.status(400).send(validationErrorBody(error))
+    }
     return reply.status(400).send({
       error: error instanceof Error ? error.message : 'Não foi possível cadastrar o usuário',
     })
@@ -124,12 +108,16 @@ export async function loginUser(
   req: FastifyRequest<{ Body: LoginBody }>,
   reply: FastifyReply
 ) {
-  const email = normalizeEmail(req.body?.email)
-  const password = req.body?.password || ''
-
-  if (!email || !password) {
-    return reply.status(400).send({ error: 'Informe e-mail e senha' })
+  let credentials
+  try {
+    credentials = parseInput(loginSchema, req.body)
+  } catch (error) {
+    if (error instanceof InputValidationError) {
+      return reply.status(400).send(validationErrorBody(error))
+    }
+    throw error
   }
+  const { email, password } = credentials
 
   const user = await getPrisma().user.findUnique({
     where: { email },

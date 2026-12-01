@@ -3,6 +3,15 @@ import { Prisma } from '@prisma/client'
 import { getPrisma } from '../lib/prisma'
 import { summarizeDynamicLongitudinalRecord } from '../services/dynamic-longitudinal-summary.service'
 import { parseFormDefinition } from '../services/clinical-forms.service'
+import {
+  InputValidationError,
+  LIMITS,
+  onlyDigits,
+  parseInput,
+  patientCreateSchema,
+  patientUpdateSchema,
+  validationErrorBody,
+} from '../lib/validation'
 
 interface PatientsListQuery {
   search?: string
@@ -45,48 +54,19 @@ interface PatientBody {
   quickCreated?: boolean
 }
 
-const PATIENT_WRITABLE_FIELDS = [
-  'name',
-  'socialName',
-  'cpf',
-  'rg',
-  'birthDate',
-  'sex',
-  'maritalStatus',
-  'phone',
-  'whatsapp',
-  'email',
-  'cep',
-  'address',
-  'addressNumber',
-  'neighborhood',
-  'city',
-  'state',
-  'emergencyContact',
-  'emergencyPhone',
-  'bloodType',
-  'allergies',
-  'chronicDiseases',
-  'notes',
-  'quickCreated',
-] as const
-
-function pickPatientBody(input: unknown): PatientBody {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) return {}
-  const source = input as Record<string, unknown>
-  const result: PatientBody = {}
-  for (const field of PATIENT_WRITABLE_FIELDS) {
-    if (!Object.prototype.hasOwnProperty.call(source, field)) continue
-    const value = source[field]
-    if (field === 'quickCreated') {
-      if (typeof value === 'boolean') result.quickCreated = value
-      continue
-    }
-    if (value === null || (typeof value === 'string' && value.length <= 20_000)) {
-      result[field] = value as never
-    }
+function sendValidationError(reply: FastifyReply, error: unknown) {
+  if (error instanceof InputValidationError) {
+    reply.status(400).send(validationErrorBody(error))
+    return true
   }
-  return result
+  return false
+}
+
+/** Busca por CPF/telefone ignora pontuacao, pois esses campos sao gravados so com digitos. */
+function searchTerms(search: string) {
+  const digits = onlyDigits(search)
+  const looksNumeric = /^[\d.\-()\s/+]+$/.test(search) && digits.length >= 3
+  return looksNumeric ? digits : search
 }
 
 async function findPatientByOwner(id: string, userId: string) {
@@ -105,7 +85,8 @@ export async function listPatients(
   req: FastifyRequest<{ Querystring: PatientsListQuery }>,
   reply: FastifyReply
 ) {
-  const search = (req.query?.query || req.query?.search)?.trim()
+  const rawSearch = (req.query?.query || req.query?.search)?.trim().slice(0, LIMITS.search.max)
+  const search = rawSearch ? searchTerms(rawSearch) : ''
   const limit = Math.min(100, Math.max(10, Number(req.query?.limit) || 25))
   const offset = Math.max(0, Number(req.query?.cursor) || 0)
   const sort = req.query?.sort || 'name_asc'
@@ -173,9 +154,9 @@ export async function findPatientDuplicates(
   req: FastifyRequest<{ Querystring: DuplicateQuery }>,
   reply: FastifyReply
 ) {
-  const cpf = req.query?.cpf?.replace(/\D/g, '') || ''
-  const name = req.query?.name?.trim() || ''
-  const birthDate = req.query?.birthDate?.trim() || ''
+  const cpf = onlyDigits(String(req.query?.cpf || '')).slice(0, 11)
+  const name = String(req.query?.name || '').trim().slice(0, LIMITS.personName.max)
+  const birthDate = String(req.query?.birthDate || '').trim().slice(0, 10)
   if (!cpf && name.length < 2) return reply.send({ matches: [] })
 
   const patients = await getPrisma().patient.findMany({
@@ -278,15 +259,17 @@ export async function createPatient(
   req: FastifyRequest<{ Body: PatientBody }>,
   reply: FastifyReply
 ) {
-  const body = pickPatientBody(req.body)
-  if (!body.name?.trim()) {
-    return reply.status(400).send({ error: 'Nome do paciente é obrigatório' })
+  let body
+  try {
+    body = parseInput(patientCreateSchema, req.body)
+  } catch (error) {
+    if (sendValidationError(reply, error)) return reply
+    throw error
   }
 
-  const normalizedCpf = body.cpf?.replace(/\D/g, '') || ''
-  if (normalizedCpf) {
+  if (body.cpf) {
     const duplicate = await getPrisma().patient.findFirst({
-      where: { userId: req.authUser!.id, cpf: { contains: normalizedCpf } },
+      where: { userId: req.authUser!.id, cpf: body.cpf },
       select: { id: true, name: true },
     })
     if (duplicate) {
@@ -300,7 +283,6 @@ export async function createPatient(
   const patient = await getPrisma().patient.create({
     data: {
       ...body,
-      name: body.name.trim(),
       userId: req.authUser!.id,
       quickCreated: Boolean(body.quickCreated),
     },
@@ -320,11 +302,26 @@ export async function updatePatient(
 
   if (!existing) return reply.status(404).send({ error: 'Paciente não encontrado' })
 
-  const body = pickPatientBody(req.body)
-  if (body.name !== undefined && !body.name?.trim()) {
-    return reply.status(400).send({ error: 'Nome do paciente é obrigatório' })
+  let body
+  try {
+    body = parseInput(patientUpdateSchema, req.body)
+  } catch (error) {
+    if (sendValidationError(reply, error)) return reply
+    throw error
   }
-  if (body.name) body.name = body.name.trim()
+
+  if (body.cpf) {
+    const duplicate = await getPrisma().patient.findFirst({
+      where: { userId: req.authUser!.id, cpf: body.cpf, id: { not: existing.id } },
+      select: { id: true, name: true },
+    })
+    if (duplicate) {
+      return reply.status(409).send({
+        error: `Já existe um paciente com este CPF: ${duplicate.name}`,
+        code: 'PATIENT_DUPLICATE_CPF',
+      })
+    }
+  }
 
   const patient = await getPrisma().patient.update({
     where: { id: existing.id },

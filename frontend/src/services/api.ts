@@ -30,6 +30,22 @@ export interface ApiErrorPayload {
   [key: string]: unknown
 }
 
+/** Campos gravaveis do paciente; null limpa o valor. */
+export type PatientWriteInput = {
+  [K in Exclude<keyof Patient, 'id' | 'userId' | 'createdAt' | 'updatedAt' | 'consultations'>]?: Patient[K] | null
+}
+
+/** Mensagens por campo devolvidas pelo backend quando a validacao falha (HTTP 400). */
+export function apiFieldErrors(error: unknown): Record<string, string> {
+  if (!(error instanceof ApiError)) return {}
+  const fieldErrors = error.payload?.fieldErrors
+  if (!fieldErrors || typeof fieldErrors !== 'object') return {}
+  return Object.fromEntries(
+    Object.entries(fieldErrors as Record<string, unknown>)
+      .filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+  )
+}
+
 export class ApiError extends Error {
   status: number
   code?: string
@@ -180,9 +196,9 @@ export const api = {
     duplicates: (data: { cpf?: string; name?: string; birthDate?: string }) =>
       request<{ matches: Patient[] }>('/api/patients/duplicates', undefined, data),
     get: (id: string) => request<Patient>(`/api/patients/${id}`),
-    create: (data: Partial<Patient>) =>
+    create: (data: PatientWriteInput) =>
       request<Patient>('/api/patients', { method: 'POST', body: JSON.stringify(data) }),
-    update: (id: string, data: Partial<Patient>) =>
+    update: (id: string, data: PatientWriteInput) =>
       request<Patient>(`/api/patients/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     delete: (id: string) => request<void>(`/api/patients/${id}`, { method: 'DELETE' }),
     summary: (id: string) =>

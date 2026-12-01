@@ -47,6 +47,15 @@ export function RetentionSettingsCard() {
     restrictedRecordRetentionYears: 5,
   }
 
+  const inRange = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max
+  const rangeError = !inRange(audioDays, minimums.audioRetentionDays, 36500)
+    ? `Áudio: informe um número inteiro de dias entre ${minimums.audioRetentionDays} e 36500.`
+    : !inRange(sharedYears, minimums.sharedRecordRetentionYears, 100)
+      ? `Prontuário compartilhável: informe um número inteiro de anos entre ${minimums.sharedRecordRetentionYears} e 100.`
+      : !inRange(restrictedYears, minimums.restrictedRecordRetentionYears, 100)
+        ? `Registro restrito: informe um número inteiro de anos entre ${minimums.restrictedRecordRetentionYears} e 100.`
+        : null
+
   return (
     <section className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8" aria-labelledby="retention-title">
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
@@ -67,7 +76,7 @@ export function RetentionSettingsCard() {
           <button
             type="button"
             className="btn-primary self-start"
-            disabled={save.isPending || query.isLoading}
+            disabled={save.isPending || query.isLoading || Boolean(rangeError)}
             onClick={() => save.mutate()}
           >
             {save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -113,6 +122,7 @@ export function RetentionSettingsCard() {
             <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo: {minimums.restrictedRecordRetentionYears} anos.</span>
           </label>
         </div>
+        {rangeError ? <p className="mt-3 text-sm text-red-600" role="alert">{rangeError}</p> : null}
 
         <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
           <input

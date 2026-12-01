@@ -15,6 +15,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { api } from '@/services/api'
+import { LIMITS } from '@/lib/validation'
 import { AgendaFormOption, listPublishedAgendaForms } from '@/services/agenda-form-options'
 import { ScheduleAgenda, ScheduleShift, ScheduleStatus } from '@/types'
 import { cn } from '../shared/utils'
@@ -285,6 +286,13 @@ export function AgendasSettingsManager() {
     },
     onError: (error) => notify('error', 'Não foi possível salvar a agenda', error.message),
   })
+
+  const trimmedTitleLength = form.title.trim().length
+  const titleError = trimmedTitleLength < LIMITS.agendaTitle.min
+    ? `O nome da agenda deve ter pelo menos ${LIMITS.agendaTitle.min} caracteres`
+    : trimmedTitleLength > LIMITS.agendaTitle.max
+      ? `O nome da agenda deve ter no máximo ${LIMITS.agendaTitle.max} caracteres`
+      : null
 
   const enabledShiftCount = useMemo(() => countEnabledShifts(form.shifts), [form.shifts])
   const maxAppointmentsPerDay = useMemo(() => countMaxAppointments(form.shifts), [form.shifts])
@@ -593,7 +601,8 @@ export function AgendasSettingsManager() {
                 <button
                   type="button"
                   onClick={() => saveMutation.mutate()}
-                  disabled={saveMutation.isPending || shiftConflicts.length > 0 || !isDirty}
+                  disabled={saveMutation.isPending || shiftConflicts.length > 0 || !isDirty || Boolean(titleError)}
+                  title={titleError || undefined}
                   className="btn-primary justify-center"
                 >
                   <Save className="h-4 w-4" />
@@ -711,10 +720,15 @@ export function AgendasSettingsManager() {
                     id="agenda-title"
                     value={form.title}
                     onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
+                    maxLength={LIMITS.agendaTitle.max}
                     className="form-input"
                     placeholder="Ex.: Clínica Geral"
+                    aria-invalid={Boolean(titleError)}
+                    aria-describedby="agenda-title-help"
                   />
-                  <p className="mt-2 text-xs text-slate-500">Este nome identifica a agenda nos calendários e agendamentos.</p>
+                  <p id="agenda-title-help" className={titleError ? 'mt-2 text-xs text-red-600' : 'mt-2 text-xs text-slate-500'} role={titleError ? 'alert' : undefined}>
+                    {titleError || `Este nome identifica a agenda nos calendários e agendamentos (${form.title.trim().length}/${LIMITS.agendaTitle.max}).`}
+                  </p>
                 </div>
 
                 <div>
@@ -804,6 +818,12 @@ export function AgendasSettingsManager() {
                           appointmentDurationMinutes: Number(event.target.value) || 30,
                         }))
                       }
+                      onBlur={() =>
+                        setForm((current) => ({
+                          ...current,
+                          appointmentDurationMinutes: Math.min(180, Math.max(10, Math.round(current.appointmentDurationMinutes))),
+                        }))
+                      }
                       className="form-input"
                     />
                   </div>
@@ -868,7 +888,7 @@ export function AgendasSettingsManager() {
                             max={24}
                             value={shift.slots}
                             onChange={(event) =>
-                              updateShift(index, 'slots', Number(event.target.value) || 0)
+                              updateShift(index, 'slots', Math.min(24, Math.max(0, Math.trunc(Number(event.target.value) || 0))))
                             }
                             className="form-input"
                           />

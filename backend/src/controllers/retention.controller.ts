@@ -65,6 +65,9 @@ export async function updateRetentionPolicy(
       100,
       'A retencao do registro restrito em anos'
     ) ?? current.restrictedRecordRetentionYears
+    if (req.body?.legalHold !== undefined && typeof req.body.legalHold !== 'boolean') {
+      throw new Error('O bloqueio legal deve ser verdadeiro ou falso')
+    }
     const legalHold = req.body?.legalHold ?? current.legalHold
 
     const prisma = getPrisma()

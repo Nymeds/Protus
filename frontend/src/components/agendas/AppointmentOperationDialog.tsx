@@ -7,6 +7,7 @@ import { api } from '@/services/api'
 import { CalendarAppointment, AppointmentOperation } from '@/types'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { Button } from '@/components/ui/Button'
+import { LIMITS } from '@/lib/validation'
 
 function toLocalInput(value?: string | null) {
   if (!value) return ''
@@ -64,7 +65,7 @@ export function AppointmentOperationDialog({
 
   if (!appointment || !operation) return null
   const copy = COPY[operation]
-  const valid = reason.trim().length >= 3 && (operation !== 'reschedule' || Boolean(scheduledAt))
+  const valid = reason.trim().length >= LIMITS.reason.min && reason.length <= LIMITS.reason.max && (operation !== 'reschedule' || Boolean(scheduledAt))
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={onClose}>
@@ -109,9 +110,16 @@ export function AppointmentOperationDialog({
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               rows={3}
+              minLength={LIMITS.reason.min}
+              maxLength={LIMITS.reason.max}
               className="form-textarea"
               placeholder="Registre um motivo curto para o histórico"
+              aria-describedby="appointment-reason-count"
             />
+            <p id="appointment-reason-count" className="mt-1 flex justify-between text-xs text-slate-500">
+              <span>Mínimo de {LIMITS.reason.min} caracteres.</span>
+              <span className="tabular-nums">{reason.length}/{LIMITS.reason.max}</span>
+            </p>
           </div>
         </div>
 

@@ -8,6 +8,7 @@ import { format, calcAge } from '../shared/utils'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { EmptyState, LoadingState } from '@/components/ui/AsyncState'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { formatCpf, formatPhone } from '@/lib/masks'
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   scheduled: { label: 'Agendada', cls: 'bg-blue-50 text-blue-600' },
@@ -241,12 +242,12 @@ export function PatientDetail({ patientId }: { patientId: string }) {
             {(() => {
               const fields = [
                 { label: 'Nascimento', value: patient.birthDate ? new Date(`${patient.birthDate.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : null },
-                { label: 'Telefone', value: patient.phone || patient.whatsapp },
-                { label: 'CPF', value: patient.cpf },
+                { label: 'Telefone', value: formatPhone(patient.phone || patient.whatsapp) },
+                { label: 'CPF', value: formatCpf(patient.cpf) },
                 { label: 'Tipo sanguíneo', value: patient.bloodType },
                 { label: 'E-mail', value: patient.email },
                 { label: 'Cidade', value: [patient.city, patient.state].filter(Boolean).join(' / ') },
-                { label: 'Contato de emergência', value: [patient.emergencyContact, patient.emergencyPhone].filter(Boolean).join(' · ') },
+                { label: 'Contato de emergência', value: [patient.emergencyContact, formatPhone(patient.emergencyPhone)].filter(Boolean).join(' · ') },
                 { label: 'Observações', value: patient.notes },
               ]
               const filled = fields.filter((field) => field.value)

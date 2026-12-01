@@ -23,6 +23,13 @@ import {
   resolveScheduleTemplate,
   ScheduleFormConfigurationError,
 } from '../services/form-templates.service'
+import {
+  agendaTextSchema,
+  LIMITS,
+  parseInput,
+  personNameSchema,
+  reasonSchema,
+} from '../lib/validation'
 
 interface ScheduleSettingsBody {
   title?: string
@@ -290,11 +297,56 @@ async function validateAgendaSlot(
 }
 
 function parseAgendaPayload(body: ScheduleSettingsBody, existing?: ScheduleRecord) {
-  const title = body.title?.trim() || ''
-  const specialty = body.specialty?.trim() || ''
+  const { title, specialty } = parseInput(agendaTextSchema, {
+    title: body.title ?? '',
+    specialty: body.specialty ?? '',
+  })
 
-  if (!title) throw createHttpError('Informe o nome da agenda', 400)
-  if (!specialty) throw createHttpError('Informe a especialidade da agenda', 400)
+  if (body.activeWeekDays !== undefined && (
+    !Array.isArray(body.activeWeekDays) ||
+    body.activeWeekDays.length > 7 ||
+    body.activeWeekDays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)
+  )) {
+    throw createHttpError('Dias da semana inválidos', 400)
+  }
+  if (body.workOnHolidays !== undefined && typeof body.workOnHolidays !== 'boolean') {
+    throw createHttpError('Indique se a agenda atende em feriados com verdadeiro ou falso', 400)
+  }
+  if (body.appointmentDurationMinutes !== undefined) {
+    const duration = Number(body.appointmentDurationMinutes)
+    if (!Number.isInteger(duration) || duration < 10 || duration > 180) {
+      throw createHttpError('A duração da consulta deve ser um número inteiro entre 10 e 180 minutos', 400)
+    }
+  }
+  if (body.shifts !== undefined) {
+    if (!Array.isArray(body.shifts) || body.shifts.length > LIMITS.shiftsPerAgenda.max) {
+      throw createHttpError(`Informe no máximo ${LIMITS.shiftsPerAgenda.max} turnos`, 400)
+    }
+    for (const shift of body.shifts) {
+      const label = typeof shift?.label === 'string' ? shift.label.trim() : ''
+      if (label.length > LIMITS.shiftLabel.max) {
+        throw createHttpError(`O nome do turno deve ter no máximo ${LIMITS.shiftLabel.max} caracteres`, 400)
+      }
+      if (shift?.id !== undefined && (typeof shift.id !== 'string' || shift.id.length > 40)) {
+        throw createHttpError('Identificador de turno inválido', 400)
+      }
+      const slots = Number(shift?.slots ?? 0)
+      if (!Number.isInteger(slots) || slots < 0 || slots > 24) {
+        throw createHttpError('As vagas por turno devem ser um número inteiro entre 0 e 24', 400)
+      }
+      for (const time of [shift?.start, shift?.end]) {
+        if (time !== undefined && (typeof time !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time))) {
+          throw createHttpError('Horário de turno inválido. Use HH:MM', 400)
+        }
+      }
+    }
+  }
+  if (body.specialtyCode != null && (typeof body.specialtyCode !== 'string' || body.specialtyCode.length > 80)) {
+    throw createHttpError('Código de especialidade inválido', 400)
+  }
+  if (body.formTemplateId != null && (typeof body.formTemplateId !== 'string' || body.formTemplateId.length > 64)) {
+    throw createHttpError('Formulário inválido', 400)
+  }
 
   const settings = normalizeScheduleSettings({
     activeWeekDays: body.activeWeekDays,
@@ -654,9 +706,15 @@ export async function quickBookAppointment(
 ) {
   try {
     const userId = req.authUser!.id
-    const patientName = req.body?.patientName?.trim() || ''
-    const patientId = req.body?.patientId?.trim() || ''
-    const scheduledAt = req.body?.scheduledAt?.trim() || ''
+    const rawPatientName = typeof req.body?.patientName === 'string' ? req.body.patientName : ''
+    const patientName = rawPatientName.trim()
+      ? parseInput(personNameSchema('o nome do paciente'), rawPatientName)
+      : ''
+    const patientId = typeof req.body?.patientId === 'string' ? req.body.patientId.trim() : ''
+    const scheduledAt = typeof req.body?.scheduledAt === 'string' ? req.body.scheduledAt.trim() : ''
+    if (patientId.length > 64 || scheduledAt.length > 40) {
+      return reply.status(400).send({ error: 'Dados do agendamento inválidos' })
+    }
 
     if (!scheduledAt) {
       return reply.status(400).send({ error: 'Informe a data e hora do agendamento' })
@@ -824,13 +882,13 @@ export async function updateAppointment(
   try {
     const userId = req.authUser!.id
     const operation = req.body?.operation
-    const reason = req.body?.reason?.trim() || ''
     if (!operation || !['reschedule', 'cancel', 'no_show'].includes(operation)) {
       return reply.status(400).send({ error: 'Operação de agendamento inválida' })
     }
-    if (!reason) {
+    if (typeof req.body?.reason !== 'string' || !req.body.reason.trim()) {
       return reply.status(400).send({ error: 'Informe o motivo da alteração do agendamento' })
     }
+    const reason = parseInput(reasonSchema, req.body.reason)
 
     const prisma = getPrisma()
     const consultation = await prisma.consultation.findFirst({

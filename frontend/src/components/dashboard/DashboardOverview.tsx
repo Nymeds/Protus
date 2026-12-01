@@ -11,6 +11,7 @@ import { ErrorState, LoadingState } from '@/components/ui/AsyncState'
 import { cn } from '@/components/shared/utils'
 import { displayName, greeting } from '@/components/shared/display-name'
 import { dateToInput, monthToInput, shiftMonth } from './calendar-utils'
+import { formatPhone } from '@/lib/masks'
 
 const FIRST_STEPS = [
   {
@@ -305,7 +306,7 @@ export function DashboardOverview() {
                     <Link href={`/patients/${patient.id}`} className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-slate-50">
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] font-medium text-slate-900">{patient.name}</span>
-                        <span className="block truncate text-sm text-slate-500">{patient.phone || patient.email || 'Sem contato cadastrado'}</span>
+                        <span className="block truncate text-sm text-slate-500">{formatPhone(patient.phone) || patient.email || 'Sem contato cadastrado'}</span>
                       </span>
                       {patient.allergies ? (
                         <AlertTriangle className="h-4 w-4 shrink-0 text-red-600" aria-label={`Alergias: ${patient.allergies}`} />

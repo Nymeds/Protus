@@ -81,6 +81,7 @@ import {
   resolveDynamicCanvasLayout,
 } from '@/lib/form-layout'
 import { FormsApiError, formsApi } from '@/services/forms-api'
+import { LIMITS } from '@/lib/validation'
 import {
   FORM_SCHEMA_VERSION,
   type ClinicalDocumentFormat,
@@ -716,7 +717,9 @@ function NumberControl({
         max={max}
         value={value}
         onChange={(event) => {
-          const next = Number(event.target.value) || 0
+          const parsed = Number(event.target.value) || 0
+          // Limita so o teto durante a digitacao; o piso e conferido ao publicar.
+          const next = max != null ? Math.min(max, parsed) : parsed
           onChange(grid ? snap(next) : Math.round(next))
         }}
       />
@@ -925,7 +928,7 @@ function FormInspector({
       <div className="max-h-[calc(100dvh-230px)] space-y-5 overflow-y-auto p-4">
         <fieldset className="space-y-3">
           <legend className="text-xs font-semibold uppercase tracking-wide text-slate-400">Conteúdo</legend>
-          <label><span className="form-label">Rótulo</span><input className="form-input" value={field.label} maxLength={160} onChange={(event) => onFieldChange({ ...field, label: event.target.value })} /></label>
+          <label><span className="form-label">Rótulo</span><input className="form-input" value={field.label} maxLength={120} onChange={(event) => onFieldChange({ ...field, label: event.target.value })} /></label>
           <label>
             <span className="form-label">Tipo</span>
             <select className="form-input" value={field.type} onChange={(event) => {
@@ -1005,14 +1008,15 @@ function FormInspector({
                 label="Min. caracteres"
                 value={field.validation?.minLength || 0}
                 min={0}
+                max={LIMITS.dynamicLongText.max}
                 grid={false}
                 onChange={(minLength) => onFieldChange({ ...field, validation: { ...field.validation, minLength } })}
               />
               <NumberControl
                 label="Max. caracteres"
-                value={field.validation?.maxLength || 50000}
+                value={field.validation?.maxLength || (field.type === 'texto_longo' ? LIMITS.dynamicLongText.max : LIMITS.dynamicShortText.max)}
                 min={1}
-                max={100000}
+                max={LIMITS.dynamicLongText.max}
                 grid={false}
                 onChange={(maxLength) => onFieldChange({ ...field, validation: { ...field.validation, maxLength } })}
               />
@@ -1025,6 +1029,8 @@ function FormInspector({
                 <input
                   className="form-input"
                   type="number"
+                  min={LIMITS.dynamicNumber.min}
+                  max={LIMITS.dynamicNumber.max}
                   value={field.validation?.min ?? ''}
                   onChange={(event) => onFieldChange({
                     ...field,
@@ -1040,6 +1046,8 @@ function FormInspector({
                 <input
                   className="form-input"
                   type="number"
+                  min={LIMITS.dynamicNumber.min}
+                  max={LIMITS.dynamicNumber.max}
                   value={field.validation?.max ?? ''}
                   onChange={(event) => onFieldChange({
                     ...field,

@@ -272,6 +272,7 @@ export function DynamicConversationHistoryModal({
                   <input
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
+                    maxLength={120}
                     placeholder="Buscar e destacar na conversa"
                     className="min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-slate-900 outline-none ring-0 placeholder:text-slate-400 focus:ring-0"
                   />
@@ -481,6 +482,7 @@ export function DynamicConversationHistoryModal({
                     <input
                       value={editReason}
                       onChange={(event) => setEditReason(event.target.value)}
+                      maxLength={2000}
                       placeholder="Ex.: corrigir trecho transcrito incorretamente"
                       className="form-input"
                     />

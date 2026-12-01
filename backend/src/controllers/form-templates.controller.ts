@@ -185,6 +185,11 @@ export async function copyFormTemplate(
   reply: FastifyReply
 ) {
   try {
+    const copyName = req.body?.name
+    if (copyName !== undefined && copyName !== null &&
+      (typeof copyName !== 'string' || copyName.trim().length < 2 || copyName.trim().length > 120)) {
+      return reply.status(400).send({ error: 'Informe um nome entre 2 e 120 caracteres' })
+    }
     const template = await copyOwnedFormTemplate(req.authUser!.id, req.params.id, req.body?.name)
     if (!template) return reply.status(404).send({ error: 'Formulário não encontrado' })
     return reply.status(201).send({ template: serializeFormTemplate(template) })

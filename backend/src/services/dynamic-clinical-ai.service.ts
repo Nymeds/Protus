@@ -8,6 +8,7 @@ import {
   createStructuredResponse,
 } from './openai-responses.service'
 import { countByKind, recordAiRunOutcome } from './ai-run.service'
+import { LIMITS } from '../lib/validation'
 import { matchQuoteInText, numbersInText, QuoteMatchKind } from './ai/evidence-matching'
 import {
   checkValueAssertion,
@@ -495,21 +496,48 @@ function isValidDate(value: string) {
     parsed.getUTCDate() === day
 }
 
+function isDateInRange(value: string) {
+  return isValidDate(value) &&
+    value >= LIMITS.dynamicDate.min &&
+    value <= LIMITS.dynamicDate.max
+}
+
+function isNumberInRange(value: unknown, min?: number, max?: number): value is number {
+  return typeof value === 'number' && Number.isFinite(value) &&
+    value >= (min ?? LIMITS.dynamicNumber.min) &&
+    value <= (max ?? LIMITS.dynamicNumber.max)
+}
+
+function isDistinctOptionList(
+  options: Array<{ id: string; label: string }> | undefined,
+  value: unknown
+): value is string[] {
+  return isStringArray(value) &&
+    new Set(value).size === value.length &&
+    value.every((item) => isAllowedOption(options, item))
+}
+
+/** Limite padrao de caracteres quando o formulario nao declara maxLength. */
+export function defaultTextMaxLength(type: string) {
+  return type === 'texto_longo' ? LIMITS.dynamicLongText.max : LIMITS.dynamicShortText.max
+}
+
 function validateColumnValue(
   column: NonNullable<ClinicalFieldDefinition['columns']>[number],
   value: unknown
 ) {
   if (value == null || value === '') return !column.required
   if (column.type === 'checkbox') return typeof value === 'boolean'
-  if (column.type === 'numero') return typeof value === 'number' && Number.isFinite(value)
-  if (column.type === 'data') return typeof value === 'string' && isValidDate(value)
+  if (column.type === 'numero') return isNumberInRange(value)
+  if (column.type === 'data') return typeof value === 'string' && isDateInRange(value)
   if (column.type === 'selecao_unica') {
     return typeof value === 'string' && isAllowedOption(column.options, value)
   }
   if (column.type === 'selecao_multipla') {
-    return isStringArray(value) && value.every((item) => isAllowedOption(column.options, item))
+    return isDistinctOptionList(column.options, value)
   }
-  return typeof value === 'string' && value.trim().length > 0 && value.length <= 50_000
+  return typeof value === 'string' && value.trim().length > 0 &&
+    value.length <= defaultTextMaxLength(column.type)
 }
 
 function validateRepeaterValue(
@@ -541,24 +569,21 @@ export function validateDynamicFieldValue(
     case 'checkbox':
       return typeof value === 'boolean'
     case 'numero':
-      return typeof value === 'number' && Number.isFinite(value) &&
-        (validation?.min == null || value >= validation.min) &&
-        (validation?.max == null || value <= validation.max)
+      return isNumberInRange(value, validation?.min, validation?.max)
     case 'data':
-      return typeof value === 'string' && isValidDate(value)
+      return typeof value === 'string' && isDateInRange(value)
     case 'selecao_unica':
       return typeof value === 'string' && isAllowedOption(field.options, value)
     case 'selecao_multipla':
-      return isStringArray(value) &&
-        (!field.required || value.length > 0) &&
-        value.every((item) => isAllowedOption(field.options, item))
+      return isDistinctOptionList(field.options, value) &&
+        (!field.required || value.length > 0)
     case 'grupo_repetivel':
       return (!field.required || (Array.isArray(value) && value.length > 0)) &&
         validateRepeaterValue(value, field.columns)
     default:
-      return typeof value === 'string' && Boolean(value.trim()) && value.length <= 50_000 &&
-        (validation?.minLength == null || value.length >= validation.minLength) &&
-        (validation?.maxLength == null || value.length <= validation.maxLength)
+      return typeof value === 'string' && Boolean(value.trim()) &&
+        value.length <= (validation?.maxLength ?? defaultTextMaxLength(field.type)) &&
+        (validation?.minLength == null || value.trim().length >= validation.minLength)
   }
 }
 

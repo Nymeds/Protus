@@ -13,6 +13,7 @@ import { cn } from '@/components/shared/utils'
 import { Badge } from '@/components/ui/Badge'
 import { FormFieldIcon, isFormFieldIconName } from '@/components/forms/FormFieldIcon'
 import { FORM_CANVAS_WIDTH } from '@/lib/form-layout'
+import { LIMITS } from '@/lib/validation'
 import {
   ASSERTION_LABELS,
   evidenceSpeaker,
@@ -92,6 +93,35 @@ function useElementWidth<T extends HTMLElement>() {
     return () => observer.disconnect()
   }, [])
   return [ref, width] as const
+}
+
+/** Atributos de limite por tipo, iguais aos aplicados pelo backend. */
+function limitAttributes(
+  type: ClinicalFormElement['type'] | RepeaterColumnDefinition['type'],
+  validation?: ClinicalFormElement['validation']
+) {
+  if (type === 'numero') {
+    return {
+      min: validation?.min ?? LIMITS.dynamicNumber.min,
+      max: validation?.max ?? LIMITS.dynamicNumber.max,
+      inputMode: 'decimal' as const,
+    }
+  }
+  if (type === 'data') return { min: LIMITS.dynamicDate.min, max: LIMITS.dynamicDate.max }
+  if (type === 'texto_curto' || type === 'texto_longo') {
+    return {
+      minLength: validation?.minLength,
+      maxLength: validation?.maxLength ??
+        (type === 'texto_longo' ? LIMITS.dynamicLongText.max : LIMITS.dynamicShortText.max),
+    }
+  }
+  return {}
+}
+
+function parseNumberInput(raw: string) {
+  if (raw === '') return ''
+  const value = Number(raw)
+  return Number.isFinite(value) ? value : ''
 }
 
 function defaultColumnValue(column: RepeaterColumnDefinition) {
@@ -191,11 +221,12 @@ function RepeaterInput({ field, value, disabled, onChange }: FieldInputProps) {
                     type={column.type === 'numero' ? 'number' : column.type === 'data' ? 'date' : 'text'}
                     value={String(row[column.id] ?? '')}
                     disabled={disabled}
+                    {...limitAttributes(column.type)}
                     onChange={(event) => updateCell(
                       rowIndex,
                       column,
-                      column.type === 'numero' && event.target.value !== ''
-                        ? Number(event.target.value)
+                      column.type === 'numero'
+                        ? parseNumberInput(event.target.value)
                         : event.target.value
                     )}
                     className={CONTROL_CLASS}
@@ -294,8 +325,7 @@ function FieldInput(props: FieldInputProps) {
         id={inputId}
         value={String(value ?? '')}
         disabled={disabled}
-        minLength={field.validation?.minLength}
-        maxLength={field.validation?.maxLength}
+        {...limitAttributes(field.type, field.validation)}
         onChange={(event) => onChange(event.target.value)}
         rows={3}
         className={cn(CONTROL_CLASS, 'min-h-[5.25rem] resize-y py-2 leading-6', stateClass)}
@@ -308,13 +338,10 @@ function FieldInput(props: FieldInputProps) {
       type={field.type === 'numero' ? 'number' : field.type === 'data' ? 'date' : 'text'}
       value={String(value ?? '')}
       disabled={disabled}
-      min={field.type === 'numero' ? field.validation?.min : undefined}
-      max={field.type === 'numero' ? field.validation?.max : undefined}
-      minLength={field.type === 'texto_curto' ? field.validation?.minLength : undefined}
-      maxLength={field.type === 'texto_curto' ? field.validation?.maxLength : undefined}
+      {...limitAttributes(field.type, field.validation)}
       onChange={(event) => onChange(
-        field.type === 'numero' && event.target.value !== ''
-          ? Number(event.target.value)
+        field.type === 'numero'
+          ? parseNumberInput(event.target.value)
           : event.target.value
       )}
       className={cn(CONTROL_CLASS, stateClass)}

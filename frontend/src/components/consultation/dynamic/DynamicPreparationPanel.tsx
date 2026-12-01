@@ -261,6 +261,8 @@ export function DynamicPreparationPanel({
               value={name}
               onChange={(event) => setName(event.target.value)}
               placeholder="Nome"
+              maxLength={120}
+              autoComplete="off"
               className="form-input py-1.5 text-xs"
             />
             <select value={role} onChange={(event) => setRole(event.target.value)} className="form-input py-1.5 text-xs">
