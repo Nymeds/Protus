@@ -56,6 +56,7 @@ import { Badge, CountBadge } from '@/components/ui/Badge'
 import { Kbd } from '@/components/ui/Kbd'
 import { Panel, PanelBody } from '@/components/ui/Panel'
 import { RecordingBar } from '@/components/consultation/RecordingBar'
+import { Mascote } from '@/components/ui/Mascote'
 import {
   ConsultationStartDialog,
   type ActiveConsultationStartConflict,
@@ -1210,8 +1211,8 @@ export function DynamicConsultationView({ consultation }: Props) {
     return (
       <div className="flex h-dvh items-center justify-center bg-canvas">
         <div className="text-center">
-          <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary-600" />
-          <p className="mt-2 text-sm text-ink-muted">Carregando a consulta…</p>
+          <Mascote estado="pensando" tamanho="lg" className="mx-auto block" />
+          <p className="mt-2 text-sm text-ink-muted" role="status">Carregando a consulta…</p>
         </div>
       </div>
     )
@@ -1221,7 +1222,7 @@ export function DynamicConsultationView({ consultation }: Props) {
     return (
       <div className="flex h-dvh items-center justify-center bg-canvas p-4">
         <div className="w-full max-w-md rounded-panel border border-state-danger-line bg-surface p-5 text-center shadow-panel">
-          <AlertTriangle className="mx-auto h-5 w-5 text-state-danger" />
+          <Mascote estado="atencao" tamanho="lg" className="mx-auto block" />
           <h1 className="mt-2 text-base font-semibold text-ink">Formulário indisponível</h1>
           <p className="mt-1 text-sm text-ink-secondary">
             {dynamic.error instanceof Error ? dynamic.error.message : 'Não foi possível carregar esta consulta.'}

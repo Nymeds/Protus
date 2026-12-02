@@ -6,6 +6,7 @@ import type { ClinicalDocumentKind, ClinicalFormElement } from '@/types/forms'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Kbd } from '@/components/ui/Kbd'
+import { Mascote } from '@/components/ui/Mascote'
 import { PanelEmpty } from '@/components/ui/Panel'
 import { cn } from '@/components/shared/utils'
 import {
@@ -253,6 +254,7 @@ export function DynamicReviewPanel({
   if (!queue.length) {
     return (
       <PanelEmpty
+        mascote={confirmedCount ? 'pronto' : 'parado'}
         title="Nada aguardando revisão"
         description={confirmedCount
           ? `${confirmedCount} ${confirmedCount === 1 ? 'campo confirmado' : 'campos confirmados'} nesta consulta.`
@@ -263,11 +265,17 @@ export function DynamicReviewPanel({
 
   return (
     <div className="flex min-h-full flex-col">
-      {blockingCount ? (
-        <p className="border-b border-line bg-state-warn-soft px-3 py-1.5 text-2xs text-state-warn">
-          {blockingCount} {blockingCount === 1 ? 'item impede' : 'itens impedem'} a finalização até serem resolvidos.
-        </p>
-      ) : null}
+      <p
+        className={cn(
+          'flex items-center gap-2 border-b border-line px-3 py-1.5 text-2xs',
+          blockingCount ? 'bg-state-warn-soft text-state-warn' : 'bg-surface-subtle text-ink-secondary'
+        )}
+      >
+        <Mascote estado={blockingCount ? 'atencao' : 'pronto'} tamanho="xs" />
+        {blockingCount
+          ? `${blockingCount} ${blockingCount === 1 ? 'item impede' : 'itens impedem'} a finalização até serem resolvidos.`
+          : `${queue.length} ${queue.length === 1 ? 'sugestão pronta' : 'sugestões prontas'} para revisar.`}
+      </p>
       <ul
         ref={listRef}
         role="listbox"

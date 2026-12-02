@@ -1,5 +1,6 @@
 import { forwardRef, type HTMLAttributes, type ReactNode } from 'react'
 import { cn } from '@/components/shared/utils'
+import { Mascote, type MascoteEstado } from './Mascote'
 
 /**
  * Painel de área de trabalho: coluna com cabeçalho fixo e corpo rolável.
@@ -54,10 +55,18 @@ export const PanelBody = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElemen
   )
 })
 
-/** Estado vazio discreto, dentro de painéis. */
-export function PanelEmpty({ title, description }: { title: string; description?: string }) {
+/**
+ * Estado vazio discreto, dentro de painéis. `mascote` mostra o mascote acima
+ * do texto; deixe de fora em painéis de formulário clínico.
+ */
+export function PanelEmpty({ title, description, mascote }: {
+  title: string
+  description?: string
+  mascote?: MascoteEstado
+}) {
   return (
     <div className="px-4 py-8 text-center">
+      {mascote ? <Mascote estado={mascote} tamanho="md" className="mx-auto mb-2 block" /> : null}
       <p className="text-sm font-medium text-ink-secondary">{title}</p>
       {description ? <p className="mx-auto mt-1 max-w-[30ch] text-xs leading-5 text-ink-muted">{description}</p> : null}
     </div>

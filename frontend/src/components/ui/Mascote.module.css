@@ -1,0 +1,214 @@
+/* Mascote do Protus. Cores da marca (primary) e tokens de estado do design system. */
+
+.mascote {
+  display: inline-block;
+  overflow: visible;
+  vertical-align: middle;
+}
+
+/* Só nos grupos animados: o losango usa o atributo transform do SVG e não pode mudar de origem. */
+.corpo,
+.olhos,
+.piscar,
+.ondas path,
+.pontos circle,
+.faisca,
+.alerta {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.corpo {
+  animation: flutuar 4.8s ease-in-out infinite;
+}
+
+.losango {
+  fill: #1f6573; /* primary-600 */
+}
+
+.brilho {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+
+.haste {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.lente {
+  fill: rgb(255 255 255 / 0.14);
+  stroke: #fff;
+  stroke-width: 2.3;
+}
+
+.pupila {
+  fill: #fff;
+}
+
+.boca {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+ellipse.boca {
+  fill: #fff;
+  stroke: none;
+}
+
+.olhos {
+  transition: transform 0.3s ease;
+}
+
+/* Olhar que segue o cursor: suaviza o movimento das pupilas. */
+.olhar {
+  transition: transform 0.12s ease-out;
+}
+
+.piscar {
+  animation: piscar 5.5s ease-in-out infinite;
+}
+
+/* Ouvindo: olha para o lado do som e mostra ondas. */
+.ouvindo .olhos {
+  transform: translateX(1.4px);
+}
+
+.ondas path {
+  fill: none;
+  stroke: #4d98a5; /* primary-400 */
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+
+.onda1 {
+  animation: onda 1.4s ease-in-out infinite;
+}
+
+.onda2 {
+  animation: onda 1.4s ease-in-out 0.25s infinite;
+}
+
+/* Pensando: olhos procurando e reticências. */
+.pensando .olhos {
+  animation: procurar 2.4s ease-in-out infinite;
+}
+
+.pontos circle {
+  fill: #4d98a5; /* primary-400 */
+}
+
+.ponto1 {
+  animation: saltar 1.2s ease-in-out infinite;
+}
+
+.ponto2 {
+  animation: saltar 1.2s ease-in-out 0.15s infinite;
+}
+
+.ponto3 {
+  animation: saltar 1.2s ease-in-out 0.3s infinite;
+}
+
+/* Pronto: um pulinho e uma faísca. */
+.pronto .corpo {
+  animation: pulinho 0.6s ease-out 1, flutuar 4.8s ease-in-out 0.6s infinite;
+}
+
+.faisca {
+  fill: rgb(var(--state-ok));
+  animation: brilhar 2.4s ease-in-out infinite;
+}
+
+/* Atenção: selo de alerta pulsando, sem tremer o corpo. */
+.atencao .corpo {
+  animation: none;
+}
+
+.atencao .olhos {
+  transform: scale(1.12);
+}
+
+.alerta circle:first-child {
+  fill: rgb(var(--state-warn));
+  stroke: rgb(var(--surface));
+  stroke-width: 1.6;
+}
+
+.alerta path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.alertaPonto {
+  fill: #fff;
+}
+
+.alerta {
+  animation: pulsar 1.8s ease-in-out infinite;
+}
+
+@keyframes flutuar {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.2px); }
+}
+
+@keyframes piscar {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+
+@keyframes onda {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+
+@keyframes procurar {
+  0%, 100% { transform: translate(-1.2px, -1.4px); }
+  50% { transform: translate(1.2px, -1.4px); }
+}
+
+@keyframes saltar {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-2.4px); opacity: 1; }
+}
+
+@keyframes pulinho {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-3.5px); }
+  70% { transform: translateY(0.6px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes brilhar {
+  0%, 100% { transform: scale(0.85) rotate(0deg); opacity: 0.7; }
+  50% { transform: scale(1.05) rotate(12deg); opacity: 1; }
+}
+
+@keyframes pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+}
+
+/* Sem movimento: cada estado continua legível pela pose estática. */
+@media (prefers-reduced-motion: reduce) {
+  .mascote,
+  .mascote * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .pensando .olhos {
+    transform: translate(0, -1.4px);
+  }
+}

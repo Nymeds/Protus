@@ -8,6 +8,7 @@ import { api } from '@/services/api'
 import type { CalendarAppointment } from '@/types'
 import { useSession } from '@/components/providers/SessionProvider'
 import { ErrorState, LoadingState } from '@/components/ui/AsyncState'
+import { Mascote } from '@/components/ui/Mascote'
 import { cn } from '@/components/shared/utils'
 import { displayName, greeting } from '@/components/shared/display-name'
 import { dateToInput, monthToInput, shiftMonth } from './calendar-utils'
@@ -138,11 +139,14 @@ export function DashboardOverview() {
   return (
     <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
       <header className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm text-slate-500">{dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}</p>
-          <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-slate-950">
-            {greeting(now)}{name ? `, ${name}` : ''}
-          </h1>
+        <div className="flex items-center gap-4">
+          <Mascote estado={dashboardQuery.isError ? 'atencao' : 'parado'} tamanho="lg" />
+          <div>
+            <p className="text-sm text-slate-500">{dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}</p>
+            <h1 className="mt-1 text-[28px] font-semibold leading-tight tracking-tight text-slate-950">
+              {greeting(now)}{name ? `, ${name}` : ''}
+            </h1>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/patients/new" className="btn-secondary"><UserPlus className="h-4 w-4" aria-hidden="true" /> Novo paciente</Link>

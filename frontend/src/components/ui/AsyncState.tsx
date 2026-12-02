@@ -1,5 +1,6 @@
-import { AlertCircle, Inbox, Loader2, RotateCw } from 'lucide-react'
+import { Loader2, RotateCw } from 'lucide-react'
 import { Button } from './Button'
+import { Mascote } from './Mascote'
 
 export function LoadingState({ label = 'Carregando...' }: { label?: string }) {
   return (
@@ -17,7 +18,7 @@ export function EmptyState({ title, description, action }: {
 }) {
   return (
     <div className="flex min-h-36 flex-col items-center justify-center px-5 py-8 text-center">
-      <Inbox className="mb-3 h-8 w-8 text-slate-300" aria-hidden="true" />
+      <Mascote estado="parado" tamanho="lg" className="mb-3" />
       <p className="text-sm font-semibold text-slate-800">{title}</p>
       {description ? <p className="mt-1 max-w-md text-xs leading-relaxed text-slate-500">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
@@ -32,7 +33,7 @@ export function ErrorState({ message, requestId, onRetry }: {
 }) {
   return (
     <div className="flex min-h-32 flex-col items-center justify-center px-5 py-8 text-center" role="alert">
-      <AlertCircle className="mb-2 h-6 w-6 text-red-500" aria-hidden="true" />
+      <Mascote estado="atencao" tamanho="lg" className="mb-3" />
       <p className="text-sm font-medium text-red-700">{message}</p>
       {requestId ? <p className="mt-1 text-[11px] text-slate-400">Referência: {requestId}</p> : null}
       {onRetry ? (

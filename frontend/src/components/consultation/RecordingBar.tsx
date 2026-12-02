@@ -5,6 +5,7 @@ import { CloudUpload, Layers, Loader2, Mic, Radio, ShieldCheck, Square } from 'l
 import type { RecordingState, TranscriptionMode } from '@/hooks/useConsultationCapture'
 import type { AudioBlockQueueStatus } from '@/lib/audio-block-queue'
 import { cn } from '../shared/utils'
+import { Mascote, type MascoteEstado } from '../ui/Mascote'
 
 interface Props {
   recordingState: RecordingState
@@ -79,6 +80,15 @@ export function RecordingBar({
         ? 'Gravação bloqueada'
         : 'Pronto para gravar'
 
+  // O mascote reflete o que a IA está fazendo; o texto ao lado continua dizendo o mesmo.
+  const mascoteEstado: MascoteEstado = connectionError || startDisabled
+    ? 'atencao'
+    : isProcessing || isInterpreting
+      ? 'pensando'
+      : isRecording
+        ? 'ouvindo'
+        : 'parado'
+
   const waitingUpload = uploadStatus?.pendentes || 0
   const waitingTranscription = pendingServerBlocks
   const queueDetail = waitingUpload > 0
@@ -123,6 +133,8 @@ export function RecordingBar({
               ? <Square className="h-3.5 w-3.5" fill="currentColor" aria-hidden="true" />
               : <Mic className="h-4 w-4" aria-hidden="true" />}
         </button>
+
+        <Mascote estado={mascoteEstado} tamanho="sm" />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 text-sm">

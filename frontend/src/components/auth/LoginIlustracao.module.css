@@ -1,0 +1,115 @@
+/* Ilustração da entrada: cada peça é uma camada com a sua animação. */
+
+.ilustracao {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+}
+
+.peca {
+  position: absolute;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.imagem {
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Médico: entra pela esquerda e depois flutua. */
+.medico {
+  animation:
+    entrarEsquerda 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    flutuar 6s ease-in-out 0.9s infinite;
+}
+
+/* Paciente: entra pela direita e flutua no próprio ritmo, fora de fase com o médico. */
+.paciente {
+  animation:
+    entrarDireita 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) 0.15s both,
+    balancar 7.4s ease-in-out -2.6s infinite;
+}
+
+/* Prontuário com IA: flutuação vertical. */
+.prontuario {
+  animation:
+    surgir 0.8s ease-out 0.3s both,
+    flutuarAlto 5s ease-in-out 1.1s infinite;
+}
+
+.cruz {
+  animation: pulsar 2.6s ease-in-out infinite;
+}
+
+.estrelaEsquerda {
+  animation: cintilar 3.2s ease-in-out infinite;
+}
+
+.estrelaDireita {
+  animation: cintilar 3.8s ease-in-out -1.6s infinite;
+}
+
+/* Conexão: uma faixa de luz percorre os pontos, como dados passando. */
+.conexao {
+  -webkit-mask-image: linear-gradient(100deg, rgb(0 0 0 / 0.25) 30%, #000 50%, rgb(0 0 0 / 0.25) 70%);
+  mask-image: linear-gradient(100deg, rgb(0 0 0 / 0.25) 30%, #000 50%, rgb(0 0 0 / 0.25) 70%);
+  -webkit-mask-size: 300% 100%;
+  mask-size: 300% 100%;
+  animation: fluir 2.8s linear infinite;
+}
+
+@keyframes entrarEsquerda {
+  from { transform: translateX(-12%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes entrarDireita {
+  from { transform: translateX(12%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes surgir {
+  from { transform: translateY(6%) scale(0.96); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes flutuar {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2.2%); }
+}
+
+@keyframes flutuarAlto {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3.5%); }
+}
+
+@keyframes balancar {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  35% { transform: translateY(-1.8%) rotate(-1.2deg); }
+  70% { transform: translateY(0.8%) rotate(0.8deg); }
+}
+
+@keyframes pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes cintilar {
+  0%, 100% { transform: scale(0.9) rotate(0deg); opacity: 0.65; }
+  50% { transform: scale(1.06) rotate(18deg); opacity: 1; }
+}
+
+@keyframes fluir {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+  to { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .peca {
+    animation: none !important;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}

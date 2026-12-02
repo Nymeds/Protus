@@ -10,21 +10,8 @@ import { useMutation } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useSession } from '@/components/providers/SessionProvider'
 import { emailField, LIMITS, personName } from '@/lib/validation'
-
-const HIGHLIGHTS = [
-  {
-    title: 'Transcrição',
-    description: 'Gravação feita com o consentimento registrado no prontuário, separada por quem falou.',
-  },
-  {
-    title: 'Preenchimento',
-    description: 'Cada campo sugerido mostra o trecho da conversa de onde a informação saiu.',
-  },
-  {
-    title: 'Evolução',
-    description: 'Fechamento em SOAP, DAP ou BIRP. Anotações restritas ficam fora do documento compartilhável.',
-  },
-]
+import { MascoteAtento } from '@/components/ui/MascoteAtento'
+import { LoginIlustracao } from './LoginIlustracao'
 
 interface Props {
   mode: 'login' | 'register'
@@ -102,38 +89,38 @@ export function AuthPage({ mode }: Props) {
 
   return (
     <div className="min-h-screen bg-slate-50 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <section className="hidden lg:flex flex-col justify-between bg-slate-900 px-14 py-12 text-slate-300">
-        <p className="text-sm font-semibold tracking-wide text-white">PEP IA</p>
-
-        <div className="max-w-lg">
-          <h1 className="text-3xl font-semibold leading-snug text-white">
-            Prontuário eletrônico para consultórios de medicina e psicologia.
-          </h1>
-          <p className="mt-4 text-base leading-relaxed text-slate-400">
-            Você atende e o sistema acompanha a conversa. A transcrição e as sugestões de
-            preenchimento aparecem ao lado do prontuário, e só entra no registro o que você aprovar.
-          </p>
-
-          <dl className="mt-10 divide-y divide-slate-800 border-y border-slate-800 text-sm">
-            {HIGHLIGHTS.map(({ title, description }) => (
-              <div key={title} className="grid grid-cols-[8rem_1fr] gap-4 py-4">
-                <dt className="font-medium text-slate-100">{title}</dt>
-                <dd className="leading-relaxed text-slate-400">{description}</dd>
-              </div>
-            ))}
-          </dl>
+      <section className="hidden lg:flex h-screen lg:sticky lg:top-0 flex-col bg-slate-900 px-14 py-8 text-slate-300">
+        <div className="flex flex-1 items-center justify-center">
+          <LoginIlustracao className="max-w-[min(560px,54vh)]" />
         </div>
 
-        <p className="text-xs text-slate-500">
+        <div className="mt-4 max-w-xl">
+          <h1 className="text-white">
+            <span className="block text-5xl font-semibold tracking-tight">Protus</span>
+            <span className="mt-2 block text-2xl font-medium text-primary-200">seu prontuário eletrônico</span>
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-slate-400">
+            Você atende e o Protus acompanha a conversa. Ele transcreve, sugere o preenchimento
+            do prontuário mostrando de onde veio cada informação, e só entra no registro o que você aprovar.
+          </p>
+        </div>
+
+        <p className="mt-6 text-xs text-slate-500">
           Versão beta. Use apenas dados fictícios ou de piloto controlado.
         </p>
       </section>
 
       <section className="flex min-h-screen items-center justify-center px-6 py-10">
         <div className="w-full max-w-sm">
-          <p className="mb-8 text-sm font-semibold tracking-wide text-slate-900 lg:hidden">PEP IA</p>
+          <p className="mb-6 text-sm font-semibold tracking-wide text-slate-900 lg:hidden">Protus</p>
 
           <div className="mb-6">
+            <div className="mb-6 flex justify-center">
+              <MascoteAtento
+                estado={mutation.isPending ? 'pensando' : mutation.isError ? 'atencao' : mutation.isSuccess ? 'pronto' : 'parado'}
+                tamanho={96}
+              />
+            </div>
             <h2 className="text-xl font-semibold text-slate-900">
               {mode === 'register' ? 'Criar sua conta' : 'Entrar no sistema'}
             </h2>
