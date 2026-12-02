@@ -514,7 +514,7 @@ export function DynamicConversationHistoryModal({
                     ))}
                   </div>
                 ) : (
-                  <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center text-sm text-slate-500">
+                  <p className="rounded-xl bg-surface-tint p-8 text-center text-sm text-ink-muted">
                     Nenhum tópico foi identificado ainda.
                   </p>
                 )}

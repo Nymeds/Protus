@@ -7,14 +7,14 @@ type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'onDark' | '
 type ButtonSize = 'xs' | 'sm' | 'md' | 'icon' | 'icon-sm'
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'border-primary-700 bg-primary-600 text-white shadow-button hover:bg-primary-700',
-  secondary: 'border-line-strong bg-surface text-ink-secondary shadow-button hover:border-primary-300 hover:bg-primary-50/40 hover:text-ink',
-  danger: 'border-state-danger bg-state-danger text-white shadow-button hover:brightness-95',
+  primary: 'border-transparent bg-primary-600 text-white hover:bg-primary-700',
+  secondary: 'border-transparent bg-surface-sunken text-ink hover:bg-line-strong/60',
+  danger: 'border-transparent bg-state-danger text-white hover:brightness-95',
   ghost: 'border-transparent bg-transparent text-ink-secondary hover:bg-surface-sunken hover:text-ink',
-  /** Botão discreto sobre fundo azul (cabeçalhos coloridos). */
-  onDark: 'border-transparent bg-transparent text-white/90 hover:bg-white/15 hover:text-white',
-  /** Ação principal sobre fundo azul: botão claro com texto azul. */
-  inverse: 'border-white/80 bg-white text-primary-800 shadow-button hover:bg-primary-50 hover:text-primary-900',
+  /** Botão discreto sobre a faixa azul-marinho. */
+  onDark: 'border-transparent bg-transparent text-sidebar-muted hover:bg-white/10 hover:text-white',
+  /** Ação principal sobre a faixa azul-marinho: azul claro com texto escuro. */
+  inverse: 'border-transparent bg-[#5DA2E6] text-[#0D1B2C] hover:bg-[#78B3EC]',
 }
 
 const SIZES: Record<ButtonSize, string> = {
@@ -38,8 +38,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       type={type}
+      data-variant={variant}
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg border font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px',
+        'inline-flex shrink-0 items-center justify-center rounded-[10px] border font-semibold transition-[color,background-color,border-color,box-shadow,transform] duration-150 active:translate-y-px',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
         'disabled:pointer-events-none disabled:opacity-50',
         VARIANTS[variant],

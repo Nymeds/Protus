@@ -7,8 +7,9 @@ import type {
   UpdateFormTemplateInput,
 } from '@/types/forms'
 import { notifySessionExpired } from './client-session'
+import { resolveApiBase } from './api-base'
 
-const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+const BASE = resolveApiBase()
 
 export class FormsApiError extends Error {
   status: number

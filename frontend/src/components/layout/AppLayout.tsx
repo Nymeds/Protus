@@ -1,22 +1,20 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   CalendarDays,
+  ChevronDown,
   LayoutDashboard,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Settings2,
   Users,
   Wrench,
   X,
 } from 'lucide-react'
 import { useSession } from '@/components/providers/SessionProvider'
-import { usePersistentState } from '@/hooks/usePersistentState'
 import { cn } from '../shared/utils'
 import { displayName, initials } from '../shared/display-name'
 import { Mascote } from '@/components/ui/Mascote'
@@ -36,156 +34,155 @@ function isActivePath(pathname: string, href: string) {
   )
 }
 
+/**
+ * Estrutura das telas internas: barra azul-marinho no topo com a navegação
+ * principal e o menu da conta. A faixa de título de cada página
+ * (`PageHeader`) continua o mesmo azul logo abaixo.
+ */
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { user, logout } = useSession()
-  const [collapsed, setCollapsed] = usePersistentState('pep-ui:sidebar-collapsed', false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const accountRef = useRef<HTMLDivElement>(null)
 
-  useEffect(() => setMobileOpen(false), [pathname])
+  useEffect(() => {
+    setMobileOpen(false)
+    setAccountOpen(false)
+  }, [pathname])
 
-  const navigationCollapsed = collapsed && !mobileOpen
+  useEffect(() => {
+    if (!accountOpen) return
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key === 'Escape') setAccountOpen(false)
+        return
+      }
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [accountOpen])
+
   const name = displayName(user)
-  const navigation = (
-    <>
-      <div className={cn('flex h-[72px] items-center', navigationCollapsed ? 'justify-center px-2' : 'px-4')}>
-        <Link href="/" className="flex items-center gap-3 text-white" aria-label="Protus, ir para o início">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white">
-            <Mascote estado="parado" tamanho={26} />
-          </span>
-          {!navigationCollapsed ? (
-            <span className="min-w-0">
-              <span className="block text-base font-bold leading-tight tracking-tight">Protus</span>
-              <span className="block text-2xs font-medium text-sidebar-muted">Prontuário com IA</span>
-            </span>
-          ) : null}
-        </Link>
-      </div>
-
-      {!navigationCollapsed ? (
-        <p className="px-6 pb-1 pt-3 text-2xs font-semibold uppercase tracking-[0.12em] text-sidebar-muted/80">Menu</p>
-      ) : null}
-      <nav className="flex-1 space-y-1 px-3 pt-1" aria-label="Navegação principal">
-        {NAV.map(({ href, icon: Icon, label }) => {
-          const active = isActivePath(pathname, href)
-          return (
-            <Link
-              key={href}
-              href={href}
-              title={navigationCollapsed ? label : undefined}
-              aria-current={active ? 'page' : undefined}
-              className={cn(
-                'group relative flex min-h-11 items-center rounded-xl text-[14.5px] transition-colors',
-                navigationCollapsed ? 'justify-center px-2' : 'gap-3 px-2',
-                active
-                  ? 'bg-white/[0.08] font-semibold text-white'
-                  : 'font-medium text-sidebar-muted hover:bg-white/[0.05] hover:text-sidebar-ink'
-              )}
-            >
-              {active ? <span className="absolute inset-y-2.5 -left-3 w-[3px] rounded-r-full bg-primary-300" aria-hidden="true" /> : null}
-              <span
-                className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-md transition-colors',
-                  active ? 'text-primary-200' : 'text-sidebar-muted group-hover:text-sidebar-ink'
-                )}
-                aria-hidden="true"
-              >
-                <Icon className="h-[18px] w-[18px]" />
-              </span>
-              {!navigationCollapsed ? <span>{label}</span> : <span className="sr-only">{label}</span>}
-            </Link>
-          )
-        })}
-      </nav>
-
-      <div className="p-3">
-        <div className={cn('flex items-center rounded-lg border border-white/[0.06] bg-white/[0.03] p-2', navigationCollapsed ? 'flex-col gap-2' : 'gap-3')}>
-          <span
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sidebar-raised text-xs font-semibold text-sidebar-ink ring-1 ring-white/10"
-            title={navigationCollapsed ? name : undefined}
-          >
-            {initials(name)}
-          </span>
-          {!navigationCollapsed ? (
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-sidebar-ink">{name}</p>
-              <p className="truncate text-xs text-sidebar-muted">{user?.email}</p>
-            </div>
-          ) : null}
-          <button
-            type="button"
-            onClick={() => void logout()}
-            title="Sair"
-            aria-label="Sair"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-white/10 hover:text-white"
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          className="mt-2 hidden min-h-8 w-full items-center justify-center gap-2 rounded-md text-xs text-sidebar-muted hover:bg-white/5 hover:text-sidebar-ink lg:flex"
-          aria-label={navigationCollapsed ? 'Expandir navegação' : 'Recolher navegação'}
-        >
-          {navigationCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
-          {!navigationCollapsed ? 'Recolher menu' : null}
-        </button>
-      </div>
-    </>
-  )
 
   return (
-    <div className="flex min-h-dvh">
-      <aside
-        className={cn(
-          'sticky top-0 hidden h-dvh shrink-0 flex-col border-r border-white/5 bg-sidebar shadow-[1px_0_12px_rgb(15_26_43/0.12)] transition-[width] duration-200 lg:flex',
-          collapsed ? 'w-[76px]' : 'w-60'
-        )}
-      >
-        {navigation}
-      </aside>
-
-      {mobileOpen ? (
-        <div className="fixed inset-0 z-50 lg:hidden">
+    <div className="flex min-h-dvh flex-col">
+      <header className="sticky top-0 z-40 bg-sidebar text-white shadow-[inset_0_-1px_0_rgb(255_255_255/0.06)]">
+        <div className="flex h-[60px] items-center gap-2 px-4 lg:gap-7 lg:px-7">
           <button
             type="button"
-            className="absolute inset-0 animate-fade-in bg-slate-950/50"
-            onClick={() => setMobileOpen(false)}
-            aria-label="Fechar navegação"
-          />
-          <aside className="relative flex h-full w-[min(288px,86vw)] animate-slide-in-left flex-col bg-sidebar shadow-overlay" role="dialog" aria-modal="true" aria-label="Navegação">
+            onClick={() => setMobileOpen((value) => !value)}
+            className="-ml-1 rounded-md p-2 text-sidebar-muted hover:bg-white/10 hover:text-white lg:hidden"
+            aria-label={mobileOpen ? 'Fechar navegação' : 'Abrir navegação'}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+
+          <Link href="/" className="flex shrink-0 items-center gap-2.5" aria-label="Protus, ir para o início">
+            <Mascote estado="parado" tamanho={30} />
+            <span className="text-[17px] font-bold tracking-tight">Protus</span>
+          </Link>
+
+          <nav className="hidden h-full items-stretch gap-1 lg:flex" aria-label="Navegação principal">
+            {NAV.map(({ href, label }) => {
+              const active = isActivePath(pathname, href)
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'relative flex items-center px-3.5 text-sm font-medium transition-colors',
+                    active ? 'text-white' : 'text-sidebar-muted hover:text-white'
+                  )}
+                >
+                  {label}
+                  {active ? (
+                    <span className="absolute inset-x-3.5 bottom-0 h-[3px] rounded-t-full bg-primary-400" aria-hidden="true" />
+                  ) : null}
+                </Link>
+              )
+            })}
+          </nav>
+
+          <div className="relative ml-auto" ref={accountRef}>
             <button
               type="button"
-              className="absolute right-3 top-3 z-10 rounded-md p-2 text-slate-400 hover:bg-white/10"
-              onClick={() => setMobileOpen(false)}
-              aria-label="Fechar navegação"
+              onClick={() => setAccountOpen((value) => !value)}
+              className="flex items-center gap-2.5 rounded-full py-1 pl-1 pr-2 text-left hover:bg-white/10"
+              aria-haspopup="menu"
+              aria-expanded={accountOpen}
+              aria-label={`Conta de ${name || 'usuário'}`}
             >
-              <X className="h-5 w-5" />
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-400 text-xs font-semibold text-primary-950">
+                {initials(name)}
+              </span>
+              <span className="hidden min-w-0 sm:block">
+                <span className="block max-w-[14rem] truncate text-sm font-medium leading-tight">{name}</span>
+                <span className="block max-w-[14rem] truncate text-xs leading-tight text-sidebar-muted">{user?.email}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-sidebar-muted" aria-hidden="true" />
             </button>
-            {navigation}
-          </aside>
+            {accountOpen ? (
+              <div
+                role="menu"
+                className="absolute right-0 top-[calc(100%+8px)] w-56 animate-fade-in rounded-xl bg-surface p-1.5 text-ink shadow-overlay"
+              >
+                <Link
+                  href="/settings"
+                  role="menuitem"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-surface-tint"
+                >
+                  <Settings2 className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  Configurações
+                </Link>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => void logout()}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-tint"
+                >
+                  <LogOut className="h-4 w-4 text-ink-muted" aria-hidden="true" />
+                  Sair
+                </button>
+              </div>
+            ) : null}
+          </div>
         </div>
-      ) : null}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-surface/90 px-3 shadow-panel backdrop-blur lg:hidden">
-          <button
-            type="button"
-            onClick={() => setMobileOpen(true)}
-            className="rounded-md p-2 text-slate-600 hover:bg-slate-100"
-            aria-label="Abrir navegação"
-          >
-            <Menu className="h-5 w-5" />
-          </button>
-          <span className="text-[15px] font-bold tracking-tight text-ink">Protus</span>
-        </header>
+        {mobileOpen ? (
+          <nav className="animate-fade-in border-t border-white/10 px-3 pb-3 pt-2 lg:hidden" aria-label="Navegação principal">
+            {NAV.map(({ href, icon: Icon, label }) => {
+              const active = isActivePath(pathname, href)
+              return (
+                <Link
+                  key={href}
+                  href={href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'flex min-h-11 items-center gap-3 rounded-lg px-3 text-[15px] font-medium',
+                    active ? 'bg-sidebar-raised text-white' : 'text-sidebar-muted hover:bg-white/5 hover:text-white'
+                  )}
+                >
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                  {label}
+                </Link>
+              )
+            })}
+          </nav>
+        ) : null}
+      </header>
 
-        <main className="min-w-0 flex-1">
-          {/* Remonta a cada rota para a página entrar com um fade curto. */}
-          <div key={pathname} className="animate-page-in">{children}</div>
-        </main>
-      </div>
+      <main className="min-w-0 flex-1 overflow-x-clip">
+        {/* Remonta a cada rota para a página entrar com um fade curto. */}
+        <div key={pathname} className="animate-page-in">{children}</div>
+      </main>
     </div>
   )
 }

@@ -66,7 +66,7 @@ export function DynamicConversationPanel({
             ))}
           </div>
         ) : (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-[11px] text-slate-500">
+          <p className="rounded-xl bg-surface-tint p-3 text-xs text-ink-muted">
             Os tópicos preservam evidências literais e as regras de revisão das falas.
           </p>
         )}
@@ -175,7 +175,7 @@ export function DynamicConversationPanel({
             {runtime.conversation.transcript}
           </p>
         ) : (
-          <p className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-[11px] text-slate-500">
+          <p className="rounded-xl bg-surface-tint p-3 text-xs text-ink-muted">
             Nenhuma fala registrada nesta consulta.
           </p>
         )}

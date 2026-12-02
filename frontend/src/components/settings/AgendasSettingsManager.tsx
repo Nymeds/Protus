@@ -404,11 +404,11 @@ export function AgendasSettingsManager() {
   const currentTopic = topicOptions.find((topic) => topic.id === activeTopic) || topicOptions[0]
 
   return (
-    <div className="mx-auto flex max-w-[1440px] flex-col gap-5 px-4 py-6 lg:px-8">
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-5">
+      <header className="flex flex-col gap-3 rounded-2xl bg-surface px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-semibold text-slate-950">Suas agendas</h2>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <h2 className="font-serif text-xl font-semibold text-ink">Suas agendas</h2>
+          <p className="mt-0.5 text-sm text-ink-muted">
             {agendas.length} agenda(s) cadastrada(s) · {activeAgendasCount} ativa(s). Cada agenda define a especialidade, o prontuário e os horários de atendimento.
           </p>
         </div>
@@ -424,8 +424,8 @@ export function AgendasSettingsManager() {
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="overflow-hidden rounded-lg border border-slate-200 bg-white xl:sticky xl:top-24">
-          <div className="border-b border-slate-200 p-4">
+        <aside className="overflow-hidden rounded-2xl bg-surface xl:sticky xl:top-24">
+          <div className="border-b border-line p-4">
             <label className="form-label" htmlFor="agenda-specialty-filter">Filtrar por especialidade</label>
             <select
               id="agenda-specialty-filter"
@@ -442,17 +442,17 @@ export function AgendasSettingsManager() {
             </select>
           </div>
 
-          <div className="border-b border-slate-100 px-4 py-3">
+          <div className="border-b border-line px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-semibold text-slate-900">Agendas cadastradas</p>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+              <p className="text-sm font-semibold text-ink">Agendas cadastradas</p>
+              <span className="rounded-full bg-surface-sunken px-2 py-0.5 text-xs font-medium text-ink-secondary">
                 {filteredAgendas.length}
               </span>
             </div>
           </div>
 
           {filteredAgendas.length ? (
-              <div className="max-h-[calc(100dvh-290px)] divide-y divide-slate-100 overflow-y-auto">
+              <div className="max-h-[calc(100dvh-290px)] divide-y divide-line overflow-y-auto">
                 {filteredAgendas.map((agenda) => {
                   const isSelected = !isCreating && selectedAgendaId === agenda.id
                   const agendaWithForm = agenda as AgendaWithForm
@@ -469,32 +469,32 @@ export function AgendasSettingsManager() {
                       onClick={() => void handleSelectAgenda(agenda)}
                       aria-pressed={isSelected}
                       className={cn(
-                        'w-full border-l-4 px-4 py-3.5 text-left transition-colors',
+                        'w-full border-l-[3px] px-4 py-3.5 text-left transition-colors',
                         isSelected
-                          ? 'border-primary-500 bg-primary-50'
-                          : 'border-transparent bg-white hover:bg-slate-50'
+                          ? 'border-primary-600 bg-primary-50'
+                          : 'border-transparent bg-surface hover:bg-surface-subtle'
                       )}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-sm text-slate-500">
+                          <p className="text-sm text-ink-muted">
                             {agenda.specialty}
                           </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-900">{agenda.title}</p>
+                          <p className="mt-1 text-sm font-semibold text-ink">{agenda.title}</p>
                         </div>
                         <span
                           className={cn(
                             'rounded-full px-2.5 py-1 text-xs',
                             agenda.status === 'ativa'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-slate-100 text-slate-500'
+                              ? 'bg-state-ok-soft text-state-ok'
+                              : 'bg-surface-sunken text-ink-muted'
                           )}
                         >
                           {statusLabel(agenda.status)}
                         </span>
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between text-xs text-slate-500">
+                      <div className="mt-3 flex items-center justify-between text-xs text-ink-muted">
                         <span>{agenda.enabledShiftCount} turno(s)</span>
                         <span>{agenda.maxAppointmentsPerDay} vaga(s)/dia</span>
                       </div>
@@ -513,9 +513,9 @@ export function AgendasSettingsManager() {
               </div>
           ) : (
               <div className="px-5 py-10 text-center">
-                <CalendarRange className="mx-auto h-8 w-8 text-slate-300" aria-hidden="true" />
-                <p className="mt-3 text-sm font-medium text-slate-700">Nenhuma agenda nesta especialidade</p>
-                <p className="mt-1 text-xs leading-5 text-slate-500">
+                <CalendarRange className="mx-auto h-8 w-8 text-line-strong" aria-hidden="true" />
+                <p className="mt-3 text-sm font-medium text-ink-secondary">Nenhuma agenda nesta especialidade</p>
+                <p className="mt-1 text-xs leading-5 text-ink-muted">
                   Crie uma agenda já vinculada ao filtro selecionado.
                 </p>
                 <button type="button" onClick={() => void handleStartCreate()} className="btn-secondary mt-4">
@@ -527,32 +527,32 @@ export function AgendasSettingsManager() {
         </aside>
 
         {!isCreating && !selectedAgendaId ? (
-          <section className="flex min-h-[440px] items-center justify-center rounded-lg border border-dashed border-slate-300 bg-white p-8 text-center">
+          <section className="flex min-h-[440px] items-center justify-center rounded-2xl bg-surface p-8 text-center">
             <div className="max-w-sm">
-              <CalendarClock className="mx-auto h-10 w-10 text-slate-300" aria-hidden="true" />
-              <h2 className="mt-4 text-lg font-semibold text-slate-900">Selecione ou crie uma agenda</h2>
-              <p className="mt-2 text-sm leading-6 text-slate-500">
+              <CalendarClock className="mx-auto h-10 w-10 text-line-strong" aria-hidden="true" />
+              <h2 className="mt-4 text-lg font-semibold text-ink">Selecione ou crie uma agenda</h2>
+              <p className="mt-2 text-sm leading-6 text-ink-muted">
                 A configuração de especialidade, prontuário, dias e horários aparecerá aqui.
               </p>
             </div>
           </section>
         ) : (
         <div className="flex min-w-0 flex-col gap-4">
-          <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+          <section className="rounded-2xl bg-surface p-5 sm:p-6">
             <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
               <div className="flex items-start gap-4">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-50 text-primary-600">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-600">
                   <Stethoscope className="h-5 w-5" />
                 </div>
 
                 <div className="min-w-0">
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-ink-muted">
                     {isCreating ? 'Nova agenda' : 'Agenda selecionada'}
                   </p>
-                  <h2 className="mt-1 truncate text-xl font-semibold text-slate-950 sm:text-2xl">
+                  <h2 className="mt-1 truncate font-serif text-2xl font-semibold text-ink sm:text-[28px]">
                     {form.title.trim() || 'Defina o nome da agenda'}
                   </h2>
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     <span>{form.specialty.trim() || 'Especialidade ainda não informada'}</span>
                     <span aria-hidden="true">·</span>
                     <span>{enabledShiftCount} turno(s)</span>
@@ -563,16 +563,16 @@ export function AgendasSettingsManager() {
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                <div className="flex overflow-hidden rounded-lg border border-slate-200" role="group" aria-label="Status da agenda">
+                <div className="flex rounded-[10px] bg-surface-tint p-1" role="group" aria-label="Status da agenda">
                   <button
                     type="button"
                     onClick={() => setStatus('ativa')}
                     aria-pressed={form.status === 'ativa'}
                     className={cn(
-                      'min-h-10 px-3 text-sm font-medium transition-colors',
+                      'min-h-8 rounded-lg px-3 text-sm font-medium transition-colors',
                       form.status === 'ativa'
-                        ? 'bg-primary-600 text-white'
-                        : 'bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'bg-surface text-state-ok shadow-[0_1px_2px_rgb(15_23_42/0.08)]'
+                        : 'text-ink-muted hover:text-ink'
                     )}
                   >
                     Ativa
@@ -582,10 +582,10 @@ export function AgendasSettingsManager() {
                     onClick={() => setStatus('inativa')}
                     aria-pressed={form.status === 'inativa'}
                     className={cn(
-                      'min-h-10 px-3 text-sm font-medium transition-colors',
+                      'min-h-8 rounded-lg px-3 text-sm font-medium transition-colors',
                       form.status === 'inativa'
-                        ? 'bg-slate-800 text-white'
-                        : 'bg-white text-slate-600 hover:bg-slate-50'
+                        ? 'bg-surface text-ink shadow-[0_1px_2px_rgb(15_23_42/0.08)]'
+                        : 'text-ink-muted hover:text-ink'
                     )}
                   >
                     Inativa
@@ -614,16 +614,16 @@ export function AgendasSettingsManager() {
 
           <section className={cn(
             'rounded-lg border p-5 sm:p-6',
-            'border-primary-200 bg-primary-50/60'
+            'border-transparent bg-surface'
           )}>
             <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-start 2xl:justify-between">
               <div className="flex min-w-0 items-start gap-3">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-primary-600 shadow-sm ring-1 ring-slate-200">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-600">
                   <Wrench className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-slate-950">Prontuário das novas consultas</p>
-                  <p className="mt-1 text-xs leading-5 text-slate-500">
+                  <p className="text-sm font-semibold text-ink">Prontuário das novas consultas</p>
+                  <p className="mt-1 text-xs leading-5 text-ink-muted">
                     Escolha qual prontuário esta agenda deve usar. A versão publicada fica fixada no agendamento.
                   </p>
                 </div>
@@ -640,7 +640,7 @@ export function AgendasSettingsManager() {
                         ...current,
                         formTemplateId: event.target.value || null,
                       }))}
-                      className="form-input bg-white"
+                      className="form-input"
                       disabled={publishedFormsQuery.isLoading}
                     >
                       <option value="">
@@ -665,7 +665,7 @@ export function AgendasSettingsManager() {
                   </div>
                   <Link
                     href={effectiveFormEditorId ? `/formularios/${effectiveFormEditorId}` : '/formularios'}
-                    className="btn-secondary justify-center bg-white"
+                    className="btn-secondary justify-center"
                   >
                     <Wrench className="h-4 w-4" />
                     {effectiveFormEditorId ? 'Editar prontuário' : 'Gerenciar prontuários'}
@@ -684,8 +684,8 @@ export function AgendasSettingsManager() {
             ) : null}
           </section>
 
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-            <nav className="overflow-x-auto border-b border-slate-200 px-2 pt-2" aria-label="Seções da configuração">
+          <section className="overflow-hidden rounded-2xl bg-surface">
+            <nav className="overflow-x-auto border-b border-line px-2 pt-2" aria-label="Seções da configuração">
               <div className="flex min-w-max gap-1" role="tablist">
                 {topicOptions.map((topic) => (
                   <button
@@ -698,7 +698,7 @@ export function AgendasSettingsManager() {
                       'min-h-10 rounded-t-lg border-b-2 px-4 text-sm font-medium transition-colors',
                       activeTopic === topic.id
                         ? 'border-primary-600 bg-primary-50 text-primary-700'
-                        : 'border-transparent text-slate-500 hover:bg-slate-50 hover:text-slate-800'
+                        : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink'
                     )}
                   >
                     {topic.label}
@@ -708,8 +708,8 @@ export function AgendasSettingsManager() {
             </nav>
             <div className="p-5 sm:p-6">
               <div className="mb-5">
-                <h3 className="text-lg font-semibold text-slate-950">{currentTopic.label}</h3>
-                <p className="mt-1 text-sm text-slate-500">{currentTopic.description}</p>
+                <h3 className="text-lg font-semibold text-ink">{currentTopic.label}</h3>
+                <p className="mt-1 text-sm text-ink-muted">{currentTopic.description}</p>
               </div>
 
             {activeTopic === 'identificacao' && (
@@ -726,7 +726,7 @@ export function AgendasSettingsManager() {
                     aria-invalid={Boolean(titleError)}
                     aria-describedby="agenda-title-help"
                   />
-                  <p id="agenda-title-help" className={titleError ? 'mt-2 text-xs text-red-600' : 'mt-2 text-xs text-slate-500'} role={titleError ? 'alert' : undefined}>
+                  <p id="agenda-title-help" className={titleError ? 'mt-2 text-xs text-red-600' : 'mt-2 text-xs text-ink-muted'} role={titleError ? 'alert' : undefined}>
                     {titleError || `Este nome identifica a agenda nos calendários e agendamentos (${form.title.trim().length}/${LIMITS.agendaTitle.max}).`}
                   </p>
                 </div>
@@ -743,7 +743,7 @@ export function AgendasSettingsManager() {
                       <option key={specialty.code} value={specialty.code}>{specialty.label}</option>
                     ))}
                   </select>
-                  <p className="mt-2 text-xs text-slate-500">A especialidade define o motor clínico das novas consultas.</p>
+                  <p className="mt-2 text-xs text-ink-muted">A especialidade define o motor clínico das novas consultas.</p>
                 </div>
               </div>
             )}
@@ -752,8 +752,8 @@ export function AgendasSettingsManager() {
               <div className="space-y-5">
                 <div>
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-900">Dias de atendimento</p>
-                    <p className="text-xs text-slate-500">{formatWeekdaySummary(form.activeWeekDays)}</p>
+                    <p className="text-sm font-semibold text-ink">Dias de atendimento</p>
+                    <p className="text-xs text-ink-muted">{formatWeekdaySummary(form.activeWeekDays)}</p>
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                     {weekdayOptions.map((weekday) => {
@@ -769,7 +769,7 @@ export function AgendasSettingsManager() {
                             'min-h-16 rounded-lg border px-2 py-3 text-center transition-colors',
                             isActive
                               ? 'border-primary-500 bg-primary-50 text-primary-700'
-                              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                              : 'border-line bg-white text-ink-muted hover:bg-surface-subtle'
                           )}
                         >
                           <p className="text-sm font-semibold">{weekday.short}</p>
@@ -780,16 +780,16 @@ export function AgendasSettingsManager() {
                   </div>
                 </div>
 
-                <label className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3.5">
+                <label className="flex items-center justify-between gap-4 rounded-lg border border-line bg-surface-subtle px-4 py-3.5">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Atendimento em feriados</p>
-                    <p className="mt-1 text-xs text-slate-500">Libera horários também em feriados nacionais.</p>
+                    <p className="text-sm font-semibold text-ink">Atendimento em feriados</p>
+                    <p className="mt-1 text-xs text-ink-muted">Libera horários também em feriados nacionais.</p>
                   </div>
                   <input
                     type="checkbox"
                     checked={form.workOnHolidays}
                     onChange={(event) => setForm((current) => ({ ...current, workOnHolidays: event.target.checked }))}
-                    className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
+                    className="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-600"
                   />
                 </label>
               </div>
@@ -799,8 +799,8 @@ export function AgendasSettingsManager() {
               <div className="space-y-5">
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px]">
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">Turnos e capacidade</p>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <p className="text-sm font-semibold text-ink">Turnos e capacidade</p>
+                    <p className="mt-1 text-sm text-ink-muted">
                       Ajuste os horários de cada turno e a quantidade de vagas de cada faixa do dia.
                     </p>
                   </div>
@@ -835,26 +835,26 @@ export function AgendasSettingsManager() {
                       key={shift.id}
                       className={cn(
                         'rounded-lg border px-4 py-4 transition-colors',
-                        shift.enabled ? 'border-slate-200 bg-white' : 'border-slate-200 bg-slate-50'
+                        shift.enabled ? 'border-line bg-white' : 'border-line bg-surface-subtle'
                       )}
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">{shift.label}</p>
-                          <p className="mt-1 text-xs text-slate-500">
+                          <p className="text-sm font-semibold text-ink">{shift.label}</p>
+                          <p className="mt-1 text-xs text-ink-muted">
                             {shift.enabled
                               ? `Faixa atual: ${formatShiftWindow(shift)}`
                               : 'Turno desativado na agenda'}
                           </p>
                         </div>
 
-                        <label className="flex items-center gap-3 text-sm text-slate-600">
+                        <label className="flex items-center gap-3 text-sm text-ink-secondary">
                           <span>Turno ativo</span>
                           <input
                             type="checkbox"
                             checked={shift.enabled}
                             onChange={(event) => updateShift(index, 'enabled', event.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
+                            className="h-4 w-4 rounded border-line-strong text-primary-600 focus:ring-primary-600"
                           />
                         </label>
                       </div>
@@ -903,63 +903,63 @@ export function AgendasSettingsManager() {
             {activeTopic === 'revisao' && (
               <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
                 <div className="space-y-4">
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
-                    <div className="flex items-center gap-2 text-slate-900">
+                  <div className="rounded-lg border border-line bg-surface-subtle px-4 py-4">
+                    <div className="flex items-center gap-2 text-ink">
                       <CircleCheck className="h-4 w-4 text-emerald-600" />
                       <p className="text-sm font-semibold">Resumo operacional</p>
                     </div>
                     <div className="mt-4 grid gap-3 md:grid-cols-2">
-                      <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-sm text-slate-500">Dias</p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                      <div className="rounded-2xl bg-surface px-4 py-3">
+                        <p className="text-sm text-ink-muted">Dias</p>
+                        <p className="mt-1 text-sm font-semibold text-ink">
                           {formatWeekdaySummary(form.activeWeekDays)}
                         </p>
                       </div>
-                      <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-                        <p className="text-sm text-slate-500">Duração</p>
-                        <p className="mt-1 text-sm font-semibold text-slate-900">
+                      <div className="rounded-2xl bg-surface px-4 py-3">
+                        <p className="text-sm text-ink-muted">Duração</p>
+                        <p className="mt-1 text-sm font-semibold text-ink">
                           {form.appointmentDurationMinutes} min
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white">
-                    <div className="border-b border-slate-100 px-4 py-4">
-                      <p className="text-sm font-semibold text-slate-900">Turnos habilitados</p>
+                  <div className="rounded-2xl bg-surface">
+                    <div className="border-b border-line px-4 py-4">
+                      <p className="text-sm font-semibold text-ink">Turnos habilitados</p>
                     </div>
 
                     {enabledShifts.length ? (
-                      <div className="divide-y divide-slate-100">
+                      <div className="divide-y divide-line">
                         {enabledShifts.map((shift) => (
                           <div
                             key={shift.id}
                             className="flex flex-col gap-2 px-4 py-4 md:flex-row md:items-center md:justify-between"
                           >
                             <div>
-                              <p className="text-sm font-semibold text-slate-900">{shift.label}</p>
-                              <p className="text-xs text-slate-500">{formatShiftWindow(shift)}</p>
+                              <p className="text-sm font-semibold text-ink">{shift.label}</p>
+                              <p className="text-xs text-ink-muted">{formatShiftWindow(shift)}</p>
                             </div>
-                            <p className="text-sm text-slate-600">{shift.slots} vaga(s)</p>
+                            <p className="text-sm text-ink-secondary">{shift.slots} vaga(s)</p>
                           </div>
                         ))}
                       </div>
                     ) : (
-                      <div className="px-4 py-6 text-sm text-slate-500">
+                      <div className="px-4 py-6 text-sm text-ink-muted">
                           Nenhum turno está ativo no momento.
                       </div>
                     )}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-4">
-                  <p className="text-sm text-slate-500">Checklist</p>
+                <div className="rounded-lg border border-line bg-surface-subtle px-4 py-4">
+                  <p className="text-sm text-ink-muted">Checklist</p>
                   <div className="mt-4 space-y-3">
                     <div className="flex items-start gap-3">
                       <CalendarRange className="mt-0.5 h-4 w-4 text-primary-600" />
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">Capacidade diária</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-ink">Capacidade diária</p>
+                        <p className="text-xs text-ink-muted">
                           {maxAppointmentsPerDay} vaga(s) distribuída(s) entre os turnos ativos.
                         </p>
                       </div>
@@ -967,8 +967,8 @@ export function AgendasSettingsManager() {
                     <div className="flex items-start gap-3">
                       <Clock3 className="mt-0.5 h-4 w-4 text-cyan-600" />
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">Turnos ativos</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-ink">Turnos ativos</p>
+                        <p className="text-xs text-ink-muted">
                           {enabledShiftCount} turno(s) pronto(s) para gerar horários.
                         </p>
                       </div>
@@ -976,8 +976,8 @@ export function AgendasSettingsManager() {
                     <div className="flex items-start gap-3">
                       <Stethoscope className="mt-0.5 h-4 w-4 text-emerald-600" />
                       <div>
-                        <p className="text-sm font-semibold text-slate-900">Especialidade</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-ink">Especialidade</p>
+                        <p className="text-xs text-ink-muted">
                           {form.specialty.trim() || 'Ainda não preenchida'}.
                         </p>
                       </div>
@@ -985,8 +985,8 @@ export function AgendasSettingsManager() {
                     <div className="flex items-start gap-3">
                       <FileText className="mt-0.5 h-4 w-4 text-violet-600" />
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900">Prontuário clínico</p>
-                        <p className="truncate text-xs text-slate-500">{selectedFormName}.</p>
+                        <p className="text-sm font-semibold text-ink">Prontuário clínico</p>
+                        <p className="truncate text-xs text-ink-muted">{selectedFormName}.</p>
                       </div>
                     </div>
                   </div>
@@ -1014,7 +1014,7 @@ export function AgendasSettingsManager() {
         )}
       </div>
 
-      {agendasQuery.isLoading && <div className="text-sm text-slate-400">Carregando agendas...</div>}
+      {agendasQuery.isLoading && <div className="text-sm text-ink-muted">Carregando agendas...</div>}
       {agendasQuery.isError && (
         <div className="text-sm text-red-500">{agendasQuery.error.message}</div>
       )}

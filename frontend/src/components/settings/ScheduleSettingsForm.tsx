@@ -94,14 +94,14 @@ export function ScheduleSettingsForm() {
   })
 
   if (settingsQuery.isLoading) {
-    return <div className="p-6 text-sm text-slate-400">Carregando configuracao da agenda...</div>
+    return <div className="p-6 text-sm text-ink-muted">Carregando configuracao da agenda...</div>
   }
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold text-slate-900">Configuracao da agenda</h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <h1 className="text-2xl font-bold text-ink">Configuracao da agenda</h1>
+        <p className="text-sm text-ink-muted mt-1">
           Defina dias de atendimento, feriados, duracao da consulta e numero de turnos.
         </p>
       </div>
@@ -117,9 +117,9 @@ export function ScheduleSettingsForm() {
                   return (
                     <label
                       key={weekday.value}
-                      className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 bg-slate-50"
+                      className="flex items-center justify-between rounded-xl border border-line px-4 py-3 bg-surface-subtle"
                     >
-                      <span className="text-sm text-slate-700">{weekday.label}</span>
+                      <span className="text-sm text-ink-secondary">{weekday.label}</span>
                       <input
                         type="checkbox"
                         checked={checked}
@@ -133,7 +133,7 @@ export function ScheduleSettingsForm() {
                             { shouldValidate: true }
                           )
                         }}
-                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
+                        className="w-4 h-4 rounded border-line-strong text-primary-600 focus:ring-primary-600"
                       />
                     </label>
                   )
@@ -143,17 +143,17 @@ export function ScheduleSettingsForm() {
                 <p className="text-sm text-red-500 mt-3">{errors.activeWeekDays.message}</p>
               )}
 
-              <label className="flex items-center justify-between mt-5 rounded-xl border border-slate-200 px-4 py-3 bg-white">
+              <label className="flex items-center justify-between mt-5 rounded-xl border border-line px-4 py-3 bg-white">
                 <div>
-                  <p className="text-sm font-medium text-slate-800">Atende em feriados</p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-sm font-medium text-ink">Atende em feriados</p>
+                  <p className="text-xs text-ink-muted mt-1">
                     Quando ativo, o calendario tambem libera horarios em feriados nacionais.
                   </p>
                 </div>
                 <input
                   type="checkbox"
                   {...register('workOnHolidays')}
-                  className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
+                  className="w-4 h-4 rounded border-line-strong text-primary-600 focus:ring-primary-600"
                 />
               </label>
             </div>
@@ -162,18 +162,18 @@ export function ScheduleSettingsForm() {
               <h2 className="section-title">Turnos e capacidade</h2>
               <div className="space-y-4">
                 {values.shifts.map((shift, index) => (
-                  <div key={shift.id} className="rounded-2xl border border-slate-200 p-4 bg-slate-50">
+                  <div key={shift.id} className="rounded-2xl border border-line p-4 bg-surface-subtle">
                     <div className="flex items-center justify-between gap-4 mb-4">
                       <div>
-                        <p className="text-sm font-semibold text-slate-800">{shift.label}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-sm font-semibold text-ink">{shift.label}</p>
+                        <p className="text-xs text-ink-muted">
                           Ative o turno e informe faixa horaria e quantidade de vagas.
                         </p>
                       </div>
                       <input
                         type="checkbox"
                         {...register(`shifts.${index}.enabled` as const)}
-                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
+                        className="w-4 h-4 rounded border-line-strong text-primary-600 focus:ring-primary-600"
                       />
                     </div>
 
@@ -228,15 +228,15 @@ export function ScheduleSettingsForm() {
                   <p className="text-xs uppercase tracking-[0.18em] text-primary-600">Numero de turnos</p>
                   <p className="text-lg font-semibold text-primary-900 mt-1">{enabledShifts.length}</p>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Capacidade diaria</p>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
+                <div className="rounded-xl bg-surface-subtle border border-line px-4 py-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-ink-muted">Capacidade diaria</p>
+                  <p className="text-lg font-semibold text-ink mt-1">
                     {maxAppointmentsPerDay} agendamento(s)
                   </p>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
-                  <p className="text-xs uppercase tracking-[0.18em] text-slate-400">Dias ativos</p>
-                  <p className="text-lg font-semibold text-slate-900 mt-1">
+                <div className="rounded-xl bg-surface-subtle border border-line px-4 py-3">
+                  <p className="text-xs uppercase tracking-[0.18em] text-ink-muted">Dias ativos</p>
+                  <p className="text-lg font-semibold text-ink mt-1">
                     {values.activeWeekDays.length} dia(s) por semana
                   </p>
                 </div>
@@ -254,12 +254,12 @@ export function ScheduleSettingsForm() {
               {saveMutation.isPending ? 'Salvando agenda...' : 'Salvar configuracao'}
             </button>
 
-            <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+            <div className="rounded-2xl border border-line bg-white px-5 py-4">
               <div className="flex items-center gap-2 mb-2">
                 <CalendarClock className="w-4 h-4 text-primary-600" />
-                <p className="text-sm font-semibold text-slate-800">Como isso impacta o calendario</p>
+                <p className="text-sm font-semibold text-ink">Como isso impacta o calendario</p>
               </div>
-              <p className="text-sm text-slate-500 leading-relaxed">
+              <p className="text-sm text-ink-muted leading-relaxed">
                 O dashboard usa esta configuracao para liberar dias validos, montar os horarios clicaveis e limitar o numero de vagas por turno.
               </p>
             </div>

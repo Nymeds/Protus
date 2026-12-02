@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Loader2, Save, UserRound } from 'lucide-react'
+import { AlertTriangle, Loader2, Save } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { api, apiFieldErrors } from '@/services/api'
 import { Patient } from '@/types'
@@ -71,8 +71,8 @@ function FormField({ label, name, register, error, options = {} }: {
         aria-invalid={Boolean(error)}
         aria-describedby={describedBy}
       />
-      {options.hint && !error ? <p id={`${id}-hint`} className="mt-1 text-xs text-slate-500">{options.hint}</p> : null}
-      {error ? <p id={`${id}-error`} className="mt-1 text-xs text-red-600" role="alert">{error}</p> : null}
+      {options.hint && !error ? <p id={`${id}-hint`} className="mt-1 text-xs text-ink-muted">{options.hint}</p> : null}
+      {error ? <p id={`${id}-error`} className="mt-1 text-xs text-state-danger" role="alert">{error}</p> : null}
     </div>
   )
 }
@@ -121,7 +121,7 @@ function SelectField({ label, name, register, error, options }: {
         <option value="">Selecionar</option>
         {options.map((value) => <option key={value} value={value}>{value}</option>)}
       </select>
-      {error ? <p id={`${id}-error`} className="mt-1 text-xs text-red-600" role="alert">{error}</p> : null}
+      {error ? <p id={`${id}-error`} className="mt-1 text-xs text-state-danger" role="alert">{error}</p> : null}
     </div>
   )
 }
@@ -199,23 +199,24 @@ export function PatientForm({ patient }: { patient?: Patient }) {
       <PageHeader
         backHref={backHref}
         backLabel={patient ? 'Voltar para o paciente' : 'Voltar para pacientes'}
-        icon={UserRound}
+        eyebrow={patient ? patient.name : 'Pacientes'}
         title={patient ? 'Editar paciente' : 'Novo paciente'}
         description="Dados cadastrais e alertas clínicos que aparecem em todos os atendimentos. Só o nome é obrigatório."
       />
 
+      <div className="space-y-3">
       {duplicates.length ? (
-        <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3" role="alert">
-          <p className="flex items-center gap-2 text-sm font-semibold text-amber-900"><AlertTriangle className="h-4 w-4" /> Possíveis duplicidades</p>
+        <div className="rounded-2xl bg-state-warn-soft px-5 py-4" role="alert">
+          <p className="flex items-center gap-2 text-sm font-semibold text-state-warn"><AlertTriangle className="h-4 w-4" /> Possíveis duplicidades</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {duplicates.map((item) => <Link key={item.id} href={`/patients/${item.id}`} target="_blank" className="text-xs font-medium text-amber-800 underline">{item.name}{item.birthDate ? ` · ${item.birthDate}` : ''}</Link>)}
+            {duplicates.map((item) => <Link key={item.id} href={`/patients/${item.id}`} target="_blank" className="text-sm font-medium text-ink underline">{item.name}{item.birthDate ? ` · ${item.birthDate}` : ''}</Link>)}
           </div>
         </div>
       ) : null}
 
-      <form onSubmit={submit} className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <section className="border-b border-slate-200 p-4 lg:p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Identificação</h2>
+      <form onSubmit={submit} className="overflow-hidden rounded-2xl bg-surface">
+        <section className="border-b border-line p-5 lg:p-7">
+          <h2 className="mb-5 font-serif text-lg font-semibold text-ink">Identificação</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             <div className="md:col-span-2">{field('name', 'Nome completo *', { ...nameOptions, placeholder: 'Nome do paciente' })}</div>
             {field('socialName', 'Nome social', nameOptions)}
@@ -227,8 +228,8 @@ export function PatientForm({ patient }: { patient?: Patient }) {
           </div>
         </section>
 
-        <section className="border-b border-slate-200 p-4 lg:p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Contato e endereço</h2>
+        <section className="border-b border-line p-5 lg:p-7">
+          <h2 className="mb-5 font-serif text-lg font-semibold text-ink">Contato e endereço</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {field('phone', 'Telefone', phoneOptions)}
             {field('whatsapp', 'WhatsApp', phoneOptions)}
@@ -242,8 +243,8 @@ export function PatientForm({ patient }: { patient?: Patient }) {
           </div>
         </section>
 
-        <section className="p-4 lg:p-5">
-          <h2 className="mb-4 text-sm font-semibold text-slate-900">Segurança clínica e emergência</h2>
+        <section className="p-5 lg:p-7">
+          <h2 className="mb-5 font-serif text-lg font-semibold text-ink">Segurança clínica e emergência</h2>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {field('emergencyContact', 'Contato de emergência', nameOptions)}
             {field('emergencyPhone', 'Telefone de emergência', phoneOptions)}
@@ -261,16 +262,16 @@ export function PatientForm({ patient }: { patient?: Patient }) {
                 aria-invalid={Boolean(errors.notes)}
                 aria-describedby="patient-notes-count"
               />
-              <p id="patient-notes-count" className="mt-1 flex justify-between text-xs text-slate-500">
-                <span className="text-red-600" role={errors.notes ? 'alert' : undefined}>{errors.notes?.message}</span>
+              <p id="patient-notes-count" className="mt-1 flex justify-between text-xs text-ink-muted">
+                <span className="text-state-danger" role={errors.notes ? 'alert' : undefined}>{errors.notes?.message}</span>
                 <span className="tabular-nums">{notesLength}/{LIMITS.notes.max}</span>
               </p>
             </div>
           </div>
         </section>
 
-        <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3">
-          <p className="hidden text-xs text-slate-500 sm:block">{isDirty ? 'Alterações ainda não salvas' : 'Nenhuma alteração pendente'}</p>
+        <footer className="sticky bottom-0 flex items-center justify-between gap-3 border-t border-line bg-surface-subtle px-5 py-3.5 lg:px-7">
+          <p className="hidden text-sm text-ink-muted sm:block">{isDirty ? 'Alterações ainda não salvas' : 'Nenhuma alteração pendente'}</p>
           <div className="ml-auto flex gap-2">
             <Link href={backHref} className="btn-secondary">Cancelar</Link>
             <Button type="submit" variant="primary" disabled={mutation.isPending}>
@@ -280,6 +281,7 @@ export function PatientForm({ patient }: { patient?: Patient }) {
           </div>
         </footer>
       </form>
+      </div>
     </div>
   )
 }

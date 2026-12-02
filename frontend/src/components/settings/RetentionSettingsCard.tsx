@@ -57,17 +57,17 @@ export function RetentionSettingsCard() {
         : null
 
   return (
-    <section className="mx-auto max-w-[1440px] px-4 py-6 lg:px-8" aria-labelledby="retention-title">
-      <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-sm">
+    <section aria-labelledby="retention-title">
+      <div className="rounded-2xl bg-surface p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="flex gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-white">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-600">
               <Database className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-sm text-slate-500">Privacidade e ciclo de vida</p>
-              <h2 id="retention-title" className="mt-1 text-xl font-semibold text-slate-950">Retenção documental</h2>
-              <p className="mt-1 max-w-3xl text-sm text-slate-600">
+              <p className="text-sm text-ink-muted">Privacidade e ciclo de vida</p>
+              <h2 id="retention-title" className="mt-1 font-serif text-2xl font-semibold text-ink">Retenção documental</h2>
+              <p className="mt-1 max-w-3xl text-sm text-ink-secondary">
                 Os pisos de segurança não podem ser reduzidos. Áudio, prontuário compartilhável e registro
                 restrito possuem prazos separados e exclusão auditada.
               </p>
@@ -85,41 +85,41 @@ export function RetentionSettingsCard() {
         </div>
 
         <div className="mt-6 grid gap-4 md:grid-cols-3">
-          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-line p-4 text-sm font-medium text-ink">
             Áudio da consulta (dias)
             <input
-              className="mt-2 w-full rounded-lg border-slate-300"
+              className="mt-2 w-full rounded-lg border-line-strong"
               type="number"
               min={minimums.audioRetentionDays}
               max={36500}
               value={audioDays}
               onChange={(event) => setAudioDays(Number(event.target.value))}
             />
-            <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo do beta: {minimums.audioRetentionDays} dias.</span>
+            <span className="mt-2 block text-xs font-normal text-ink-muted">Mínimo do beta: {minimums.audioRetentionDays} dias.</span>
           </label>
-          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-line p-4 text-sm font-medium text-ink">
             Prontuário compartilhável (anos)
             <input
-              className="mt-2 w-full rounded-lg border-slate-300"
+              className="mt-2 w-full rounded-lg border-line-strong"
               type="number"
               min={minimums.sharedRecordRetentionYears}
               max={100}
               value={sharedYears}
               onChange={(event) => setSharedYears(Number(event.target.value))}
             />
-            <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo: {minimums.sharedRecordRetentionYears} anos.</span>
+            <span className="mt-2 block text-xs font-normal text-ink-muted">Mínimo: {minimums.sharedRecordRetentionYears} anos.</span>
           </label>
-          <label className="rounded-lg border border-slate-200 p-4 text-sm font-medium text-slate-800">
+          <label className="rounded-lg border border-line p-4 text-sm font-medium text-ink">
             Registro clínico restrito (anos)
             <input
-              className="mt-2 w-full rounded-lg border-slate-300"
+              className="mt-2 w-full rounded-lg border-line-strong"
               type="number"
               min={minimums.restrictedRecordRetentionYears}
               max={100}
               value={restrictedYears}
               onChange={(event) => setRestrictedYears(Number(event.target.value))}
             />
-            <span className="mt-2 block text-xs font-normal text-slate-500">Mínimo: {minimums.restrictedRecordRetentionYears} anos.</span>
+            <span className="mt-2 block text-xs font-normal text-ink-muted">Mínimo: {minimums.restrictedRecordRetentionYears} anos.</span>
           </label>
         </div>
         {rangeError ? <p className="mt-3 text-sm text-red-600" role="alert">{rangeError}</p> : null}

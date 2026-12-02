@@ -445,7 +445,7 @@ export function DynamicEvolutionPanel({
           )}
         </section>
       ) : (
-        <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-[11px] text-slate-500">
+        <div className="rounded-xl bg-surface-tint p-4 text-center text-xs text-ink-muted">
           Nenhuma evolução {format} gerada para este documento.
         </div>
       )}

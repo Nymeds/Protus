@@ -59,7 +59,7 @@ import { Kbd } from '@/components/ui/Kbd'
 import { Panel } from '@/components/ui/Panel'
 import { RecordingBar } from '@/components/consultation/RecordingBar'
 import { Mascote } from '@/components/ui/Mascote'
-import { Avatar } from '@/components/ui/Avatar'
+import { avatarInitials } from '@/components/ui/Avatar'
 import {
   ConsultationStartDialog,
   type ActiveConsultationStartConflict,
@@ -1354,7 +1354,7 @@ export function DynamicConsultationView({ consultation }: Props) {
 
   const sidePanel = (
     <Panel variant="card" aria-label="Painel clínico" className={cn(isMedium ? 'w-[340px] shrink-0 xl:w-[372px]' : 'flex-1')}>
-      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface-subtle px-2 py-1.5 scrollbar-thin" role="tablist" aria-label="Ferramentas da consulta">
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface px-2.5 py-2 scrollbar-thin" role="tablist" aria-label="Ferramentas da consulta">
         {visibleSideTabs.map((tab) => {
           const active = effectiveSideTab === tab.id
           return (
@@ -1366,10 +1366,10 @@ export function DynamicConsultationView({ consultation }: Props) {
               title={tab.title}
               onClick={() => setSideTab(tab.id)}
               className={cn(
-                'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium transition-colors',
                 active
-                  ? 'border-primary-200 bg-primary-50 text-primary-800 shadow-sm'
-                  : 'border-transparent text-ink-muted hover:bg-surface hover:text-ink-secondary'
+                  ? 'bg-primary-100 text-primary-700'
+                  : 'text-ink-muted hover:bg-surface-tint hover:text-ink'
               )}
             >
               {tab.label}
@@ -1528,7 +1528,7 @@ export function DynamicConsultationView({ consultation }: Props) {
 
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
 
-      <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-2 border-b border-primary-800 bg-primary-700 px-2 py-2 text-white shadow-[0_2px_8px_-4px_rgb(22_40_64/0.4)] sm:gap-3 sm:px-4">
+      <header className="relative z-20 flex min-h-[76px] shrink-0 items-center gap-2 bg-sidebar px-3 py-3 text-white sm:gap-3 sm:px-5">
         <Link
           href={currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'}
           onClick={(event) => {
@@ -1544,17 +1544,19 @@ export function DynamicConsultationView({ consultation }: Props) {
               router.push(target)
             })().catch((error) => reportError('Não foi possível sair com segurança', error))
           }}
-          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white/20"
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-sidebar-raised text-sidebar-muted transition-colors hover:bg-[#2A4466] hover:text-white"
           aria-label="Voltar ao paciente"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
 
-        <Avatar name={currentConsultation.patient?.name || 'Paciente'} className="relative hidden border-white/30 sm:flex" />
+        <span className="relative hidden h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sidebar-raised text-sm font-semibold text-white sm:flex" aria-hidden="true">
+          {avatarInitials(currentConsultation.patient?.name || 'Paciente')}
+        </span>
 
         <div className="relative min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-base font-semibold text-white">
+            <h1 className="truncate font-serif text-xl font-semibold leading-tight text-white sm:text-[22px]">
               {currentConsultation.patient?.name || 'Paciente'}
             </h1>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -1565,26 +1567,26 @@ export function DynamicConsultationView({ consultation }: Props) {
               </Badge>
             ) : null}
           </div>
-          <p className="truncate text-2xs text-primary-100">
+          <p className="mt-0.5 truncate text-[13px] text-[#B7C6D9]">
             {runtime.template.name} · versão {runtime.template.version}
           </p>
         </div>
 
-        <span className="relative hidden items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-2xs font-medium text-white md:inline-flex" role="status" aria-live="polite">
+        <span className="relative hidden items-center gap-1.5 whitespace-nowrap px-1 text-[13px] font-medium text-sidebar-muted md:inline-flex" role="status" aria-live="polite">
           {dynamic.saveState === 'error' ? (
-            <><CloudOff className="h-3.5 w-3.5 text-red-200" aria-hidden="true" /> Não salvo</>
+            <><CloudOff className="h-3.5 w-3.5 text-red-300" aria-hidden="true" /> Não salvo</>
           ) : dynamic.saveState === 'saving' ? (
             <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando</>
           ) : dynamic.hasPendingChanges ? (
             <><Save className="h-3.5 w-3.5" aria-hidden="true" /> Alterações pendentes</>
           ) : dynamic.lastSavedAt ? (
-            <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
+            <><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
           ) : (
-            <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" aria-hidden="true" /> Salvamento automático</>
+            <><CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Salvamento automático</>
           )}
         </span>
 
-        <div className="relative flex shrink-0 items-center gap-0.5 rounded-xl border border-white/15 bg-white/10 p-0.5">
+        <div className="relative flex shrink-0 items-center gap-0.5 rounded-[10px] bg-sidebar-raised p-1">
           <Button size="icon-sm" variant="onDark" onClick={() => void dynamic.flushPending()} title="Salvar alterações agora" aria-label="Salvar alterações agora">
             <Save className="h-4 w-4" />
           </Button>
@@ -1608,7 +1610,6 @@ export function DynamicConsultationView({ consultation }: Props) {
         {isWaiting ? (
           <Button
             variant="inverse"
-            size="sm"
             className="relative"
             onClick={() => {
               setStartConflict(null)
@@ -1621,9 +1622,8 @@ export function DynamicConsultationView({ consultation }: Props) {
           </Button>
         ) : isInProgress ? (
           <Button
-            size="sm"
-            variant="danger"
-            className="relative ring-1 ring-white/30"
+            variant="inverse"
+            className="relative"
             onClick={() => void handleOpenFinalization()}
             disabled={working != null || recordingState === 'processing'}
             title={recordingState === 'processing' ? 'Aguarde o processamento do áudio' : 'Preparar evolução e finalizar atendimento'}
@@ -1634,14 +1634,17 @@ export function DynamicConsultationView({ consultation }: Props) {
             <span className="sm:hidden">Finalizar</span>
           </Button>
         ) : isFinished ? (
-          <Badge tone="ok" className="relative h-8 px-2.5 text-xs">
+          <Badge tone="ok" className="relative h-9 px-3 text-sm">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Finalizada
           </Badge>
         ) : null}
       </header>
 
+      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 bg-sidebar empty:hidden">
+
       {runtime.template.newVersionAvailable && runtime.canChangeForm ? (
-        <div className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-state-info-line border-l-state-info bg-state-info-soft px-3 py-2 shadow-sm">
+        <div className="mx-3 mt-3 sm:mx-5 flex shrink-0 flex-wrap items-center justify-between gap-2 relative rounded-xl bg-state-info-soft px-4 py-2.5">
           <p className="text-xs text-state-info">
             Nova versão {runtime.template.latestVersion} do formulário disponível. Esta consulta segue na versão {runtime.template.version} até você trocar.
           </p>
@@ -1653,14 +1656,14 @@ export function DynamicConsultationView({ consultation }: Props) {
       ) : null}
 
       {isWaiting ? (
-        <div className="mx-3 mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-l-4 border-state-warn-line border-l-amber-400 bg-state-warn-soft px-3 py-2 text-xs text-state-warn shadow-sm">
+        <div className="mx-3 mt-3 sm:mx-5 flex shrink-0 items-center gap-2 relative rounded-xl bg-state-warn-soft px-4 py-2.5 text-[13px] text-state-warn">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           A consulta pode ser preparada agora. Inicie o atendimento para gravar, gerar evolução ou finalizar.
         </div>
       ) : null}
 
       {isFinished ? (
-        <div className="mx-3 mt-3 flex shrink-0 flex-col gap-2 rounded-xl border border-l-4 border-state-restricted-line border-l-state-restricted bg-state-restricted-soft px-3 py-2 shadow-sm sm:flex-row sm:items-center">
+        <div className="mx-3 mt-3 sm:mx-5 flex shrink-0 flex-col gap-2 relative rounded-xl bg-state-restricted-soft px-4 py-2.5 sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 text-xs text-state-restricted">
             <span className="font-semibold">Consulta finalizada: alterações viram adendos.</span> Informe o motivo antes de editar qualquer campo.
           </p>
@@ -1676,18 +1679,18 @@ export function DynamicConsultationView({ consultation }: Props) {
       ) : null}
 
       {lastError || dynamic.saveError ? (
-        <div className="mx-3 mt-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-l-4 border-state-danger-line border-l-state-danger bg-state-danger-soft px-3 py-2 shadow-sm" role="alert">
+        <div className="mx-3 mt-3 sm:mx-5 flex shrink-0 items-center justify-between gap-3 relative rounded-xl bg-state-danger-soft px-4 py-2.5" role="alert">
           <p className="text-xs text-state-danger">{dynamic.saveError || lastError}</p>
           {dynamic.saveError ? <Button size="xs" onClick={() => void dynamic.retryPending()}>Tentar salvar</Button> : null}
         </div>
       ) : null}
 
       {(!isWide || maximized) && recordingBar ? (
-        <div className="mx-3 mt-3 shrink-0 overflow-hidden rounded-xl border border-line shadow-panel">{recordingBar}</div>
+        <div className="relative mx-3 mt-3 shrink-0 overflow-hidden rounded-xl sm:mx-5">{recordingBar}</div>
       ) : null}
 
       {!isMedium ? (
-        <div className="mx-3 mt-3 flex shrink-0 gap-1 rounded-xl border border-line bg-surface p-1 shadow-sm" role="tablist" aria-label="Área da consulta">
+        <div className="relative mx-3 mt-3 mb-1 flex shrink-0 gap-1 rounded-xl bg-sidebar-raised p-1" role="tablist" aria-label="Área da consulta">
           {([
             { id: 'formulario', label: 'Formulário' },
             { id: 'painel', label: 'Painel clínico' },
@@ -1700,7 +1703,7 @@ export function DynamicConsultationView({ consultation }: Props) {
               onClick={() => setMobileView(view.id)}
               className={cn(
                 'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium',
-                mobileView === view.id ? 'bg-primary-50 text-primary-800 ring-1 ring-primary-200' : 'text-ink-muted'
+                mobileView === view.id ? 'bg-surface text-ink' : 'text-sidebar-muted'
               )}
             >
               {view.label}
@@ -1710,10 +1713,14 @@ export function DynamicConsultationView({ consultation }: Props) {
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1 gap-3 p-3">
+      </div>
+
+      <div className="relative isolate flex min-h-0 flex-1 gap-4 px-3 pb-4 pt-3 sm:px-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-14 bg-sidebar" aria-hidden="true" />
         {isWide && !maximized ? transcriptPanel('w-[300px] shrink-0 2xl:w-[340px]', 'card') : null}
         {isMedium || mobileView === 'formulario' ? formPanel : null}
         {(isMedium ? !maximized : mobileView === 'painel') ? sidePanel : null}
+      </div>
       </div>
     </div>
   )

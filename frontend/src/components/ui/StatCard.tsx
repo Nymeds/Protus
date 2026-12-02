@@ -6,13 +6,13 @@ import { cn } from '@/components/shared/utils'
  * Tons dos ícones de cartões e seções. A interface usa um só acento (azul);
  * os outros tons ficam para estados que precisam chamar atenção.
  */
-const NEUTRAL_CHIP = 'border border-primary-100 bg-primary-50 text-primary-700'
+const NEUTRAL_CHIP = 'bg-primary-100 text-primary-600'
 export const ACCENT_TONES = {
   blue: { chip: NEUTRAL_CHIP },
   amber: { chip: NEUTRAL_CHIP },
   green: { chip: NEUTRAL_CHIP },
   violet: { chip: NEUTRAL_CHIP },
-  rose: { chip: 'border border-rose-100 bg-rose-50 text-rose-700' },
+  rose: { chip: 'bg-state-danger-soft text-state-danger' },
 } as const
 
 export type AccentTone = keyof typeof ACCENT_TONES
@@ -40,8 +40,8 @@ export function IconChip({ icon: Icon, tone, size = 'md', className }: {
 }
 
 /**
- * Cartão de número em destaque: faixa de cor no topo, valor grande e ícone
- * em círculo. Use dentro de um `<dl>`.
+ * Número em destaque: ícone, valor e rótulo. Vários ficam lado a lado numa
+ * faixa só (`StatStrip`), separados por uma linha fina. Use dentro de um `<dl>`.
  */
 export function StatCard({ label, value, hint, icon, tone }: {
   label: string
@@ -51,15 +51,21 @@ export function StatCard({ label, value, hint, icon, tone }: {
   tone: AccentTone
 }) {
   return (
-    <div className="card relative overflow-hidden px-5 py-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <dt className="text-sm font-medium text-ink-secondary">{label}</dt>
-          <dd className="mt-2.5 text-[28px] font-semibold leading-none tracking-tight tabular-nums text-ink">{value}</dd>
-          {hint ? <p className="mt-2 text-xs text-ink-muted">{hint}</p> : null}
-        </div>
-        <IconChip icon={icon} tone={tone} />
+    <div className="flex items-center gap-3.5 px-5 py-4" title={hint}>
+      <IconChip icon={icon} tone={tone} />
+      <div className="min-w-0">
+        <dd className="text-2xl font-bold leading-none tracking-tight tabular-nums text-ink">{value}</dd>
+        <dt className="mt-1 truncate text-[13px] text-ink-muted">{label}</dt>
       </div>
     </div>
+  )
+}
+
+/** Faixa branca que agrupa vários `StatCard` com divisórias. */
+export function StatStrip({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <dl className={cn('grid rounded-2xl bg-surface sm:grid-cols-2 xl:grid-cols-4 [&>*]:border-line [&>*+*]:border-t sm:[&>*:nth-child(2)]:border-l sm:[&>*:nth-child(2)]:border-t-0 xl:[&>*+*]:border-l xl:[&>*+*]:border-t-0', className)}>
+      {children}
+    </dl>
   )
 }

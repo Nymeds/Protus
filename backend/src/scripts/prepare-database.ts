@@ -35,7 +35,7 @@ dotenv.config({ path: path.join(BACKEND_DIR, '.env'), override: true, quiet: tru
 
 // Importado depois do dotenv: a escolha do banco depende de DATABASE_URL.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { databaseKind } = require('../lib/database-url') as typeof import('../lib/database-url')
+const { databaseKind, sqliteSchemaFrom } = require('../lib/database-url') as typeof import('../lib/database-url')
 
 function run(label: string, args: string[], options: { allowFailure?: boolean } = {}) {
   const result = spawnSync('npx', args, {
@@ -53,15 +53,32 @@ function run(label: string, args: string[], options: { allowFailure?: boolean } 
   return result
 }
 
-/** Provider do Prisma Client já gerado em node_modules (ou null se não houver). */
-export function generatedClientProvider(searchFrom = ROOT_DIR): string | null {
+/** Schema sem comentários nem espaços, para comparar o que o Prisma copiou com a fonte. */
+export function normalizeSchema(content: string) {
+  return content
+    .split(/\r?\n/)
+    .map((line) => line.replace(/\/\/.*$/, '').trim())
+    .filter(Boolean)
+    .join('\n')
+}
+
+/**
+ * Schema do Prisma Client já gerado em node_modules (ou null se não houver). Comparar só o
+ * provider não basta: um client de um schema antigo (sem modelos novos) passaria na checagem
+ * e o app quebraria com `prisma.<modelo>` indefinido.
+ */
+export function generatedClientSchema(searchFrom = ROOT_DIR): string | null {
   for (const base of [path.join(searchFrom, 'node_modules'), path.join(BACKEND_DIR, 'node_modules')]) {
     const schema = path.join(base, '.prisma', 'client', 'schema.prisma')
-    if (!fs.existsSync(schema)) continue
-    const match = /datasource\s+\w+\s*\{[^}]*provider\s*=\s*"(\w+)"/m.exec(fs.readFileSync(schema, 'utf8'))
-    if (match) return match[1]
+    if (fs.existsSync(schema)) return fs.readFileSync(schema, 'utf8')
   }
   return null
+}
+
+/** Schema que o client deveria refletir: a cópia SQLite no dev, o original no Postgres. */
+function expectedSchema(kind: 'sqlite' | 'postgres') {
+  const source = fs.readFileSync(path.join(BACKEND_DIR, 'prisma', 'schema.prisma'), 'utf8')
+  return kind === 'sqlite' ? sqliteSchemaFrom(source) : source
 }
 
 function main() {
@@ -71,8 +88,9 @@ function main() {
     ? '  ✓ ambiente de dev: SQLite em backend/prisma/dev.db (sem Docker)'
     : '  ✓ banco Postgres (DATABASE_URL); o ambiente com Docker sobe por scripts/bootstrap.sh')
 
-  if (generatedClientProvider() === expectedProvider) {
-    console.log(`  ✓ Prisma Client já gerado para ${expectedProvider}`)
+  const generated = generatedClientSchema()
+  if (generated && normalizeSchema(generated) === normalizeSchema(expectedSchema(kind))) {
+    console.log(`  ✓ Prisma Client já gerado para ${expectedProvider} e em dia com o schema`)
   } else {
     run('prisma generate', ['prisma', 'generate'])
     console.log(`  + Prisma Client gerado para ${expectedProvider}`)

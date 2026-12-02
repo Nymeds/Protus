@@ -1,26 +1,48 @@
 'use client'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { Pencil, Trash2, CalendarClock, FileText, Loader2, AlertTriangle, Pill, Activity, History, IdCard, Sparkles } from 'lucide-react'
+import { Pencil, Trash2, CalendarClock, Loader2, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { format, calcAge } from '../shared/utils'
+import { format, calcAge, cn } from '../shared/utils'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { EmptyState, LoadingState } from '@/components/ui/AsyncState'
 import { PageHeader } from '@/components/ui/PageHeader'
-import { SectionCard } from '@/components/ui/SectionCard'
-import { IconChip } from '@/components/ui/StatCard'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { avatarInitials } from '@/components/ui/Avatar'
 import { formatCpf, formatPhone } from '@/lib/masks'
 
-const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  scheduled: { label: 'Agendada', cls: 'border border-primary-200 bg-primary-50 text-primary-800' },
-  em_espera: { label: 'Agendada', cls: 'border border-primary-200 bg-primary-50 text-primary-800' },
-  active: { label: 'Em consulta', cls: 'border border-amber-200 bg-amber-50 text-amber-800' },
-  em_consulta: { label: 'Em consulta', cls: 'border border-amber-200 bg-amber-50 text-amber-800' },
-  finalizado: { label: 'Finalizada', cls: 'border border-emerald-200 bg-emerald-50 text-emerald-800' },
-  completed: { label: 'Concluída', cls: 'border border-emerald-200 bg-emerald-50 text-emerald-800' },
-  cancelado: { label: 'Cancelada', cls: 'border border-slate-200 bg-slate-100 text-slate-600' },
-  faltou: { label: 'Faltou', cls: 'border border-red-200 bg-red-50 text-red-700' },
+const STATUS_BADGE: Record<string, { label: string; tone: BadgeTone }> = {
+  scheduled: { label: 'Agendada', tone: 'accent' },
+  em_espera: { label: 'Agendada', tone: 'accent' },
+  active: { label: 'Em consulta', tone: 'warn' },
+  em_consulta: { label: 'Em consulta', tone: 'warn' },
+  finalizado: { label: 'Finalizada', tone: 'ok' },
+  completed: { label: 'Concluída', tone: 'ok' },
+  cancelado: { label: 'Cancelada', tone: 'neutral' },
+  faltou: { label: 'Faltou', tone: 'danger' },
+}
+
+const isScheduledStatus = (status: string) => status === 'scheduled' || status === 'em_espera'
+const FINISHED = new Set(['finalizado', 'completed'])
+
+function shortDate(value: string) {
+  const date = new Date(value)
+  return {
+    day: date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }),
+    time: date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }),
+  }
+}
+
+function relativeDay(value: string) {
+  const date = new Date(value)
+  const today = new Date()
+  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const diff = Math.round((startOf(date) - startOf(today)) / 86_400_000)
+  const time = date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  if (diff === 0) return `Hoje, ${time}`
+  if (diff === 1) return `Amanhã, ${time}`
+  return `${date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}, ${time}`
 }
 
 export function PatientDetail({ patientId }: { patientId: string }) {
@@ -71,216 +93,243 @@ export function PatientDetail({ patientId }: { patientId: string }) {
     )
   }
 
+  const consultations = patient.consultations || []
+  const now = Date.now()
+  const upcoming = consultations
+    .filter((c) => isScheduledStatus(c.status) && c.scheduledAt && new Date(c.scheduledAt).getTime() >= now - 60 * 60 * 1000)
+    .sort((a, b) => new Date(a.scheduledAt!).getTime() - new Date(b.scheduledAt!).getTime())[0]
+  const finishedCount = consultations.filter((c) => FINISHED.has(c.status)).length
+  const phone = formatPhone(patient.phone || patient.whatsapp)
+
+  const facts = [
+    { label: 'Próxima consulta', value: upcoming?.scheduledAt ? relativeDay(upcoming.scheduledAt) : null, empty: 'Sem agendamento' },
+    { label: 'Consultas realizadas', value: String(finishedCount), empty: '0' },
+    { label: 'Alergias', value: patient.allergies, empty: 'Nenhuma registrada', tone: 'text-state-danger' },
+    { label: 'Doenças crônicas', value: patient.chronicDiseases, empty: 'Nenhuma registrada', tone: 'text-state-warn' },
+  ]
+
+  const fields = [
+    { label: 'Nascimento', value: patient.birthDate ? new Date(`${patient.birthDate.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : null },
+    { label: 'Telefone', value: phone },
+    { label: 'CPF', value: formatCpf(patient.cpf) },
+    { label: 'Tipo sanguíneo', value: patient.bloodType },
+    { label: 'E-mail', value: patient.email },
+    { label: 'Cidade', value: [patient.city, patient.state].filter(Boolean).join(' / ') },
+    { label: 'Contato de emergência', value: [patient.emergencyContact, formatPhone(patient.emergencyPhone)].filter(Boolean).join(' · ') },
+  ]
+  const missingCount = fields.filter((field) => !field.value).length
+
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
+    <div className="mx-auto w-full max-w-[1328px] px-4 py-6 lg:px-8 lg:py-8">
       <PageHeader
         backHref="/patients"
         backLabel="Voltar para pacientes"
+        eyebrow="Pacientes"
+        leading={
+          <span className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sidebar-raised text-lg font-semibold text-white sm:flex" aria-hidden="true">
+            {avatarInitials(patient.name)}
+          </span>
+        }
         title={patient.name}
-        description={[calcAge(patient.birthDate), patient.sex, patient.socialName ? `Nome social: ${patient.socialName}` : null].filter(Boolean).join(' · ') || undefined}
+        description={[calcAge(patient.birthDate), patient.sex, phone, patient.socialName ? `Nome social: ${patient.socialName}` : null].filter(Boolean).join(' · ') || undefined}
         actions={
           <>
             <Link href={`/patients/${patientId}/edit`} className="btn-secondary">
-              <Pencil className="w-4 h-4" /> Editar
+              <Pencil className="h-4 w-4" /> Editar
             </Link>
             <button
+              type="button"
               onClick={() => void handleDelete()}
-              className="btn-secondary text-red-600 border-red-100 hover:bg-red-50"
+              className="btn-secondary px-3"
               aria-label="Excluir paciente"
               title="Excluir paciente"
             >
-              <Trash2 className="w-4 h-4" />
+              <Trash2 className="h-4 w-4" />
             </button>
             <Link href="/agendas" className="btn-primary">
-              <CalendarClock className="w-4 h-4" /> Agendar consulta
+              <CalendarClock className="h-4 w-4" /> Agendar consulta
             </Link>
           </>
         }
       />
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="order-2 min-w-0 space-y-5 xl:order-1">
-          {!summary.isPending && !summary.data ? (
-            <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 shadow-panel sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-start gap-3">
-                <IconChip icon={Sparkles} tone="blue" size="sm" />
-                <div>
-                  <h2 className="text-base font-semibold text-slate-950">Resumo do histórico</h2>
-                  <p className="mt-0.5 text-sm text-slate-500">Gere um resumo com problemas ativos, medicações e pontos de atenção a partir dos atendimentos anteriores.</p>
-                </div>
-              </div>
-              <button onClick={() => summary.mutate()} className="btn-secondary shrink-0">
-                <FileText className="w-4 h-4" /> Gerar resumo
-              </button>
-            </section>
-          ) : (
-            <section className="rounded-xl border border-l-4 border-primary-200 border-l-primary-400 bg-white p-5 shadow-panel">
-              <div className="flex items-center gap-2 mb-3">
-                <h2 className="text-base font-semibold text-slate-950">Resumo do histórico</h2>
-                {summary.data?.consultationCount != null && (
-                  <span className="text-xs text-slate-400">· {summary.data.consultationCount} atendimento(s)</span>
-                )}
-              </div>
+      <div className="space-y-8">
+        <dl className="grid grid-cols-2 overflow-hidden rounded-2xl bg-surface lg:grid-cols-4">
+          {facts.map((fact, index) => (
+            <div
+              key={fact.label}
+              className={cn(
+                'min-w-0 px-5 py-4',
+                index % 2 === 1 && 'border-l border-line',
+                index >= 2 && 'border-t border-line lg:border-t-0',
+                index === 2 && 'lg:border-l'
+              )}
+            >
+              <dt className="text-[13px] text-ink-muted">{fact.label}</dt>
+              <dd className={cn('mt-1 truncate text-[17px] font-semibold', fact.value ? fact.tone || 'text-ink' : 'text-ink-muted')} title={fact.value || undefined}>
+                {fact.value || fact.empty}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
-              {summary.isPending ? (
-                <div className="flex items-center gap-2 text-slate-400 text-sm py-4">
-                  <Loader2 className="w-4 h-4 animate-spin" /> A IA está analisando o histórico...
-                </div>
-              ) : !summary.data?.summary ? (
-                <p className="text-sm text-slate-400">{summary.data?.message || 'Sem dados para resumir.'}</p>
-              ) : (
-                <div className="space-y-4">
-                  <p className="text-base text-slate-700 leading-relaxed">{summary.data.summary.overview}</p>
-
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {summary.data.summary.activeProblems?.length > 0 && (
-                      <div className="bg-amber-50 rounded-lg p-3">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <Activity className="w-3.5 h-3.5 text-amber-600" />
-                          <p className="text-sm font-semibold text-amber-700">Problemas ativos</p>
-                        </div>
-                        <ul className="text-sm text-slate-700 space-y-0.5 list-disc list-inside">
-                          {summary.data.summary.activeProblems.map((p, i) => <li key={i}>{p}</li>)}
-                        </ul>
-                      </div>
-                    )}
-                    {summary.data.summary.medications?.length > 0 && (
-                      <div className="bg-blue-50 rounded-lg p-3">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <Pill className="w-3.5 h-3.5 text-blue-600" />
-                          <p className="text-sm font-semibold text-blue-700">Medicações</p>
-                        </div>
-                        <ul className="text-sm text-slate-700 space-y-0.5 list-disc list-inside">
-                          {summary.data.summary.medications.map((m, i) => <li key={i}>{m}</li>)}
-                        </ul>
-                      </div>
-                    )}
-                    {summary.data.summary.allergies?.length > 0 && (
-                      <div className="bg-red-50 rounded-lg p-3">
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
-                          <p className="text-sm font-semibold text-red-700">Alergias</p>
-                        </div>
-                        <ul className="text-sm text-slate-700 space-y-0.5 list-disc list-inside">
-                          {summary.data.summary.allergies.map((a, i) => <li key={i}>{a}</li>)}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  {summary.data.summary.recommendations && (
-                    <div className="bg-slate-50 rounded-lg p-3">
-                      <p className="text-sm font-semibold text-slate-600 mb-1">Pontos de atenção para hoje</p>
-                      <p className="text-sm text-slate-700 leading-relaxed">{summary.data.summary.recommendations}</p>
+        <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23rem]">
+          <div className="min-w-0 space-y-8">
+            <section aria-labelledby="resumo-historico-titulo">
+              <h2 id="resumo-historico-titulo" className="section-label">Resumo do histórico</h2>
+              <div className="flex gap-4 rounded-2xl bg-surface p-5 sm:p-6">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary-100 text-primary-600" aria-hidden="true">
+                  <Sparkles className="h-[18px] w-[18px]" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  {summary.isPending ? (
+                    <div className="flex items-center gap-2 py-2 text-[15px] text-ink-muted">
+                      <Loader2 className="h-4 w-4 animate-spin" /> A IA está analisando o histórico...
                     </div>
+                  ) : !summary.data ? (
+                    <>
+                      <p className="font-serif text-lg font-semibold text-ink">Ainda sem resumo</p>
+                      <p className="mt-1 text-[15px] leading-relaxed text-ink-secondary">
+                        Gere um resumo com problemas ativos, medicações e pontos de atenção a partir dos atendimentos anteriores.
+                      </p>
+                      <button type="button" onClick={() => summary.mutate()} className="btn-secondary mt-4">
+                        Gerar resumo
+                      </button>
+                    </>
+                  ) : !summary.data.summary ? (
+                    <p className="py-2 text-[15px] text-ink-muted">{summary.data.message || 'Sem dados para resumir.'}</p>
+                  ) : (
+                    <>
+                      <p className="text-[15px] leading-relaxed text-ink-secondary">{summary.data.summary.overview}</p>
+                      {[
+                        { label: 'Problemas ativos', items: summary.data.summary.activeProblems },
+                        { label: 'Medicações', items: summary.data.summary.medications },
+                        { label: 'Alergias', items: summary.data.summary.allergies },
+                      ].some((group) => group.items?.length) ? (
+                        <dl className="mt-4 grid gap-4 border-t border-line pt-4 md:grid-cols-3">
+                          {[
+                            { label: 'Problemas ativos', items: summary.data.summary.activeProblems },
+                            { label: 'Medicações', items: summary.data.summary.medications },
+                            { label: 'Alergias', items: summary.data.summary.allergies },
+                          ].filter((group) => group.items?.length).map((group) => (
+                            <div key={group.label}>
+                              <dt className="text-[13px] font-semibold text-ink-muted">{group.label}</dt>
+                              <dd>
+                                <ul className="mt-1 space-y-0.5 text-sm text-ink">
+                                  {group.items.map((item, i) => <li key={i}>{item}</li>)}
+                                </ul>
+                              </dd>
+                            </div>
+                          ))}
+                        </dl>
+                      ) : null}
+                      {summary.data.summary.recommendations ? (
+                        <div className="mt-4 rounded-xl bg-surface-tint p-4">
+                          <p className="text-[13px] font-semibold text-ink-muted">Pontos de atenção para hoje</p>
+                          <p className="mt-1 text-sm leading-relaxed text-ink">{summary.data.summary.recommendations}</p>
+                        </div>
+                      ) : null}
+                      <div className="mt-4 flex flex-wrap items-center gap-3">
+                        {summary.data.consultationCount != null ? (
+                          <Badge>Gerado de {summary.data.consultationCount} consulta{summary.data.consultationCount === 1 ? '' : 's'}</Badge>
+                        ) : null}
+                        <button type="button" onClick={() => summary.mutate()} className="text-sm font-semibold text-primary-600 hover:text-primary-700">
+                          Atualizar resumo
+                        </button>
+                      </div>
+                    </>
                   )}
                 </div>
-              )}
-            </section>
-          )}
-          <SectionCard
-            id="historico-consultas-titulo"
-            title="Histórico de consultas"
-            icon={History}
-            tone="violet"
-            action={<span className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary">{patient.consultations?.length || 0} consulta(s)</span>}
-          >
-            {!patient.consultations?.length ? (
-              <EmptyState
-                title="Nenhuma consulta registrada"
-                description="Marque um horário na agenda para iniciar o primeiro atendimento deste paciente."
-                action={<Link href="/agendas" className="btn-primary"><CalendarClock className="w-4 h-4" /> Agendar consulta</Link>}
-              />
-            ) : (
-              <div className="space-y-2 p-3">
-                {patient.consultations.map((c) => {
-                  const badge = STATUS_BADGE[c.status] || STATUS_BADGE.em_espera
-                  const isScheduled = c.status === 'scheduled' || c.status === 'em_espera'
-                  return (
-                    <Link
-                      key={c.id}
-                      href={`/consultations/${c.id}`}
-                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 transition-[border-color,background-color,box-shadow] hover:border-primary-200 hover:bg-white hover:shadow-sm"
-                    >
-                      <div className="flex items-center gap-3">
-                        <IconChip icon={isScheduled ? CalendarClock : FileText} tone={isScheduled ? 'blue' : 'green'} size="sm" />
-                        <div>
-                          <p className="text-base font-medium text-slate-900">
-                            {c.chiefComplaint || (isScheduled ? 'Consulta agendada' : 'Consulta sem queixa registrada')}
-                          </p>
-                          <p className="text-sm text-slate-500">
-                            {isScheduled && c.scheduledAt
-                              ? `Agendada para ${new Date(c.scheduledAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}`
-                              : format(c.createdAt)}
-                          </p>
-                        </div>
-                      </div>
-                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
-                    </Link>
-                  )
-                })}
               </div>
-            )}
-          </SectionCard>
-        </div>
-        <aside className="order-1 space-y-4 xl:order-2">
-          {(patient.allergies || patient.chronicDiseases) && (
-            <section className="grid grid-cols-1 gap-3">
-              {patient.allergies && (
-                <div className="rounded-xl border border-red-100 border-l-4 border-l-red-400 bg-red-50/60 p-4 shadow-sm">
-                  <p className="form-label flex items-center gap-1.5 text-red-700"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Alergias</p>
-                  <p className="text-base text-slate-900">{patient.allergies}</p>
-                </div>
-              )}
-              {patient.chronicDiseases && (
-                <div className="rounded-xl border border-amber-100 border-l-4 border-l-amber-400 bg-amber-50/60 p-4 shadow-sm">
-                  <p className="form-label text-amber-700">Doenças crônicas</p>
-                  <p className="text-base text-slate-900">{patient.chronicDiseases}</p>
-                </div>
-              )}
             </section>
-          )}
-          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-panel" aria-labelledby="dados-cadastrais-titulo">
-            <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
-              <IconChip icon={IdCard} tone="green" size="sm" />
-              <h2 id="dados-cadastrais-titulo" className="text-base font-semibold text-slate-950">Dados cadastrais</h2>
-            </div>
-            {(() => {
-              const fields = [
-                { label: 'Nascimento', value: patient.birthDate ? new Date(`${patient.birthDate.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : null },
-                { label: 'Telefone', value: formatPhone(patient.phone || patient.whatsapp) },
-                { label: 'CPF', value: formatCpf(patient.cpf) },
-                { label: 'Tipo sanguíneo', value: patient.bloodType },
-                { label: 'E-mail', value: patient.email },
-                { label: 'Cidade', value: [patient.city, patient.state].filter(Boolean).join(' / ') },
-                { label: 'Contato de emergência', value: [patient.emergencyContact, formatPhone(patient.emergencyPhone)].filter(Boolean).join(' · ') },
-                { label: 'Observações', value: patient.notes },
-              ]
-              const filled = fields.filter((field) => field.value)
-              const missing = fields.filter((field) => !field.value)
-              return (
-                <>
-                  {filled.length ? (
-                    <dl className="divide-y divide-slate-100">
-                      {filled.map(({ label, value }) => (
-                        <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
-                          <dt className="shrink-0 text-sm text-slate-500">{label}</dt>
-                          <dd className="min-w-0 break-words text-right text-[15px] text-slate-900">{value}</dd>
-                        </div>
-                      ))}
-                    </dl>
-                  ) : null}
-                  {missing.length ? (
-                    <div className="border-t border-slate-100 bg-slate-50/70 px-4 py-3 text-sm text-slate-500">
-                      Sem registro: {missing.map((field) => field.label.toLowerCase()).join(', ')}.{' '}
-                      <Link href={`/patients/${patientId}/edit`} className="font-medium text-primary-700 hover:text-primary-800">Completar</Link>
+
+            <section aria-labelledby="historico-consultas-titulo">
+              <h2 id="historico-consultas-titulo" className="section-label">
+                Histórico de consultas{consultations.length ? ` · ${consultations.length}` : ''}
+              </h2>
+              <div className="rounded-2xl bg-surface p-3 sm:p-5">
+                {!consultations.length ? (
+                  <EmptyState
+                    title="Nenhuma consulta registrada"
+                    description="Marque um horário na agenda para iniciar o primeiro atendimento deste paciente."
+                    action={<Link href="/agendas" className="btn-primary"><CalendarClock className="h-4 w-4" /> Agendar consulta</Link>}
+                  />
+                ) : (
+                  <ol className="space-y-3">
+                    {consultations.map((c, index) => {
+                      const badge = STATUS_BADGE[c.status] || STATUS_BADGE.em_espera
+                      const scheduled = isScheduledStatus(c.status)
+                      const when = shortDate(c.scheduledAt || c.createdAt)
+                      const last = index === consultations.length - 1
+                      return (
+                        <li key={c.id} className="flex gap-3 sm:gap-4">
+                          <div className="w-12 shrink-0 pt-3 text-right sm:w-14">
+                            <p className="text-sm font-semibold text-ink">{when.day}</p>
+                            <p className="text-xs text-ink-muted">{when.time}</p>
+                          </div>
+                          <div className="relative flex w-4 shrink-0 justify-center pt-4" aria-hidden="true">
+                            <span className={cn('relative z-10 h-3 w-3 rounded-full ring-4 ring-surface', scheduled ? 'bg-primary-600' : 'bg-line-strong')} />
+                            {!last ? <span className="absolute bottom-[-0.75rem] top-6 w-px bg-line" /> : null}
+                          </div>
+                          <Link
+                            href={`/consultations/${c.id}`}
+                            className={cn(
+                              'flex min-w-0 flex-1 items-start justify-between gap-3 rounded-xl px-4 py-3 transition-colors',
+                              scheduled ? 'bg-primary-50 hover:bg-primary-100' : 'bg-surface-subtle hover:bg-surface-sunken'
+                            )}
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-[15px] font-semibold text-ink">
+                                {c.chiefComplaint || (scheduled ? 'Consulta agendada' : 'Consulta sem queixa registrada')}
+                              </p>
+                              <p className="mt-0.5 truncate text-sm text-ink-muted">
+                                {[c.schedule?.title, scheduled ? null : format(c.createdAt)].filter(Boolean).join(' · ') || 'Abrir atendimento'}
+                              </p>
+                            </div>
+                            <Badge tone={badge.tone} className={scheduled ? 'bg-surface' : undefined}>{badge.label}</Badge>
+                          </Link>
+                        </li>
+                      )
+                    })}
+                  </ol>
+                )}
+              </div>
+            </section>
+          </div>
+
+          <aside className="space-y-8">
+            <section aria-labelledby="dados-cadastrais-titulo">
+              <h2 id="dados-cadastrais-titulo" className="section-label">Dados cadastrais</h2>
+              <div className="overflow-hidden rounded-2xl bg-surface">
+                <dl className="divide-y divide-line">
+                  {fields.map(({ label, value }) => (
+                    <div key={label} className="flex items-baseline justify-between gap-4 px-5 py-3">
+                      <dt className="shrink-0 text-sm text-ink-muted">{label}</dt>
+                      <dd className={cn('min-w-0 break-words text-right text-sm', value ? 'font-semibold text-ink' : 'text-ink-muted')}>
+                        {value || 'Não informado'}
+                      </dd>
                     </div>
-                  ) : null}
-                </>
-              )
-            })()}
-          </section>
-        </aside>
+                  ))}
+                </dl>
+                {missingCount ? (
+                  <Link
+                    href={`/patients/${patientId}/edit`}
+                    className="block border-t border-line px-5 py-3 text-sm font-semibold text-primary-600 hover:bg-surface-subtle hover:text-primary-700"
+                  >
+                    Completar cadastro
+                  </Link>
+                ) : null}
+              </div>
+            </section>
+
+            {patient.notes ? (
+              <section aria-labelledby="observacoes-titulo">
+                <h2 id="observacoes-titulo" className="section-label">Observações</h2>
+                <p className="whitespace-pre-line rounded-2xl bg-surface px-5 py-4 text-sm leading-relaxed text-ink-secondary">{patient.notes}</p>
+              </section>
+            ) : null}
+          </aside>
+        </div>
       </div>
     </div>
   )

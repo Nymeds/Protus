@@ -23,7 +23,7 @@ export function Avatar({ name, size = 'md', className }: {
   return (
     <span
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full border border-primary-200 bg-primary-50 font-semibold text-primary-800',
+        'flex shrink-0 items-center justify-center rounded-full bg-surface-sunken font-semibold text-ink-secondary',
         SIZES[size],
         className
       )}

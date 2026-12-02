@@ -51,10 +51,9 @@ const GRID_MIN_WIDTH = 560
 
 /** Fundo suave do título de seção, combinando com a marca de cor. */
 const TITLE_SOFT: Record<string, string> = {}
-const TITLE_SOFT_DEFAULT = 'bg-surface-subtle border-line'
 
 /** Ícone em azulejo colorido ao lado do rótulo do campo. */
-const FIELD_CHIP = 'border border-line bg-surface-subtle text-ink-muted'
+const FIELD_CHIP = 'text-ink-muted'
 
 /** Ícone padrão por tipo, quando o campo não escolheu um no editor. */
 const TYPE_ICON: Record<string, LucideIcon> = {
@@ -510,9 +509,9 @@ export function DynamicFieldRenderer({
 
   if (field.type === 'titulo') {
     return (
-      <div className={cn('mt-1 flex min-h-full items-center gap-2.5 rounded-lg border px-3.5 py-2', TITLE_SOFT[field.color] || TITLE_SOFT_DEFAULT)}>
-        <span className={cn('h-4 w-[3px] rounded-full', TITLE_MARK[field.color] || 'bg-ink-muted')} aria-hidden="true" />
-        <h3 className="text-[13px] font-semibold uppercase tracking-[0.05em] text-ink-secondary">{field.label}</h3>
+      <div className={cn('mt-3 flex min-h-full items-end gap-2.5 border-b border-line pb-2', TITLE_SOFT[field.color])}>
+        <span className={cn('mb-1 h-3.5 w-[3px] rounded-full', TITLE_MARK[field.color] || 'bg-primary-400')} aria-hidden="true" />
+        <h3 className="font-serif text-lg font-semibold text-ink">{field.label}</h3>
       </div>
     )
   }
@@ -525,18 +524,19 @@ export function DynamicFieldRenderer({
     <div
       data-field-key={`${documentKind}:${field.id}`}
       className={cn(
-        'group/field h-full rounded-lg border border-line bg-surface px-3.5 pb-3.5 pt-3 transition-[border-color,box-shadow]',
-        'hover:border-line-strong focus-within:border-primary-300 focus-within:shadow-[0_0_0_3px_rgb(227_240_250)]',
-        provenance?.pending && (provenance.state === 'ia_revisao_obrigatoria' ? 'border-state-warn-line' : 'border-state-info-line'),
-        selected && 'border-primary-300 shadow-[0_0_0_3px_rgb(227_240_250)]'
+        'group/field h-full rounded-xl px-1 pb-2 pt-1 transition-[background-color,box-shadow]',
+        provenance?.pending && (provenance.state === 'ia_revisao_obrigatoria'
+          ? 'bg-state-warn-soft/60 px-3 pt-3 shadow-[inset_3px_0_0_rgb(var(--state-warn))]'
+          : 'bg-primary-50 px-3 pt-3 shadow-[inset_3px_0_0_rgb(47_107_168)]'),
+        selected && 'bg-primary-50 px-3 pt-3 shadow-[inset_3px_0_0_rgb(47_107_168)]'
       )}
       onFocusCapture={() => {
         if (provenance?.pending || quarantine?.length) actions?.onSelectField?.(field.id)
       }}
     >
-      <div className="mb-2.5 flex min-w-0 items-center gap-2.5">
+      <div className="mb-2 flex min-w-0 items-center gap-2">
         <span
-          className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-md', FIELD_CHIP)}
+          className={cn('flex h-5 w-5 shrink-0 items-center justify-center', FIELD_CHIP)}
           aria-hidden="true"
         >
           {fieldIcon
@@ -544,7 +544,7 @@ export function DynamicFieldRenderer({
             : <TypeIcon className="h-3.5 w-3.5" />}
         </span>
         <div className="min-w-0 flex-1">
-          <label htmlFor={inputId} className="block truncate text-[13px] font-semibold leading-5 text-ink">
+          <label htmlFor={inputId} className="block truncate text-sm font-semibold leading-5 text-ink-secondary">
             {field.label}{field.required ? <span className="text-state-danger" aria-hidden="true"> *</span> : null}
           </label>
           {field.helpText ? (
@@ -553,7 +553,7 @@ export function DynamicFieldRenderer({
         </div>
         {aiCanFill(field) ? (
           <span
-            className="inline-flex shrink-0 items-center gap-1 rounded border border-line bg-surface-subtle px-1.5 py-0.5 text-2xs font-medium text-ink-muted"
+            className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-ink-muted"
             title="A IA pode sugerir este campo a partir da conversa; nada entra sem a sua revisão."
           >
             <Sparkles className="h-3 w-3" aria-hidden="true" />

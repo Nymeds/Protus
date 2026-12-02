@@ -1,20 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
   AlertTriangle,
-  ArrowRight,
-  CalendarClock,
   CalendarDays,
   CalendarPlus,
-  CalendarRange,
   CheckCircle2,
   ChevronRight,
   Clock3,
+  Mic,
   PlayCircle,
-  Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react'
@@ -23,10 +20,10 @@ import { api } from '@/services/api'
 import type { CalendarAppointment } from '@/types'
 import { useSession } from '@/components/providers/SessionProvider'
 import { ErrorState, LoadingState } from '@/components/ui/AsyncState'
-import { Mascote } from '@/components/ui/Mascote'
 import { cn } from '@/components/shared/utils'
-import { StatCard, type AccentTone } from '@/components/ui/StatCard'
-import { SectionCard } from '@/components/ui/SectionCard'
+import { StatCard, StatStrip, type AccentTone } from '@/components/ui/StatCard'
+import { PageHeader } from '@/components/ui/PageHeader'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Avatar } from '@/components/ui/Avatar'
 import { displayName, greeting } from '@/components/shared/display-name'
 import { dateToInput, monthToInput, shiftMonth } from './calendar-utils'
@@ -50,26 +47,18 @@ const FIRST_STEPS = [
   },
 ]
 
-const STATUS: Record<string, { label: string; cls: string }> = {
-  em_espera: { label: 'Agendada', cls: 'border-slate-200 bg-white text-slate-600' },
-  em_consulta: { label: 'Em atendimento', cls: 'border-amber-200 bg-amber-50 text-amber-800' },
-  finalizado: { label: 'Finalizada', cls: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
-  cancelado: { label: 'Cancelada', cls: 'border-slate-200 bg-slate-50 text-slate-500 line-through' },
-  faltou: { label: 'Faltou', cls: 'border-red-200 bg-red-50 text-red-700' },
+const STATUS: Record<string, { label: string; tone: BadgeTone }> = {
+  em_espera: { label: 'Agendada', tone: 'neutral' },
+  em_consulta: { label: 'Em atendimento', tone: 'warn' },
+  finalizado: { label: 'Finalizada', tone: 'ok' },
+  cancelado: { label: 'Cancelada', tone: 'neutral' },
+  faltou: { label: 'Faltou', tone: 'danger' },
 }
+
+const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
 function timeLabel(value: string) {
   return new Date(value).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-}
-
-function dayLabel(key: string) {
-  const date = new Date(`${key}T12:00:00`)
-  const tomorrow = new Date()
-  tomorrow.setDate(tomorrow.getDate() + 1)
-  const weekday = date.toLocaleDateString('pt-BR', { weekday: 'long' })
-  const day = date.toLocaleDateString('pt-BR', { day: 'numeric', month: 'long' })
-  const prefix = key === dateToInput(tomorrow) ? 'Amanhã' : weekday.charAt(0).toUpperCase() + weekday.slice(1)
-  return `${prefix}, ${day}`
 }
 
 function startOfWeek(date: Date) {
@@ -116,89 +105,103 @@ export function DashboardOverview() {
   })
 
   const appointments = appointmentsQuery.data
+  const [selectedDay, setSelectedDay] = useState(todayKey)
   const view = useMemo(() => {
     const list = appointments || []
     const keyOf = (item: CalendarAppointment) => dateToInput(new Date(item.scheduledAt as string))
     const weekStart = startOfWeek(new Date())
     const weekEnd = new Date(weekStart)
     weekEnd.setDate(weekEnd.getDate() + 7)
-    const horizon = new Date()
-    horizon.setHours(0, 0, 0, 0)
-    horizon.setDate(horizon.getDate() + 8)
 
     const today = list.filter((item) => keyOf(item) === todayKey)
     const inProgress = list.filter((item) => item.status === 'em_consulta')
-    const upcomingDays = new Map<string, CalendarAppointment[]>()
-    list
-      .filter((item) => {
-        const at = new Date(item.scheduledAt as string)
-        return item.status === 'em_espera' && keyOf(item) > todayKey && at < horizon
-      })
-      .forEach((item) => {
-        const key = keyOf(item)
-        upcomingDays.set(key, [...(upcomingDays.get(key) || []), item])
-      })
     const week = list.filter((item) => {
       const at = new Date(item.scheduledAt as string)
       return at >= weekStart && at < weekEnd && item.status !== 'cancelado'
     })
-    return { today, inProgress, upcomingDays: Array.from(upcomingDays.entries()), weekCount: week.length }
-  }, [appointments, todayKey])
+    const openWeekDays = new Set(
+      agendas.filter((agenda) => agenda.status === 'ativa').flatMap((agenda) => agenda.activeWeekDays || []),
+    )
+    const weekDays = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weekStart)
+      date.setDate(date.getDate() + index)
+      const key = dateToInput(date)
+      const items = list.filter((item) => keyOf(item) === key && item.status !== 'cancelado')
+      return {
+        key,
+        date,
+        items,
+        past: key < todayKey,
+        closed: openWeekDays.size > 0 && !openWeekDays.has(date.getDay()) && !items.length,
+      }
+    })
+    return { today, inProgress, weekDays, weekCount: week.length }
+  }, [appointments, todayKey, agendas])
 
   const stats = dashboardQuery.data?.stats
   const showFirstSteps = Boolean(stats && stats.patientsCount === 0 && stats.consultationsCount === 0)
   const nextToday = view.today.find(
     (item) => item.status === 'em_espera' && new Date(item.scheduledAt as string).getTime() >= Date.now(),
   )
+  // Próximo a atender: o primeiro ainda não iniciado a partir de hoje (inclui
+  // quem está atrasado hoje), senão o próximo dia com consulta.
+  const nextAppointment = (appointments || []).find(
+    (item) => item.status === 'em_espera' && dateToInput(new Date(item.scheduledAt as string)) >= todayKey,
+  )
   const name = displayName(user)
-  const dateLabel = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const dateLabel = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const loadingAppointments = dashboardQuery.isLoading || appointmentsQuery.isLoading
+  const selected = view.weekDays.find((day) => day.key === selectedDay) || view.weekDays.find((day) => day.key === todayKey)
+  const selectedTitle = selected
+    ? selected.key === todayKey
+      ? `Hoje, ${selected.date.toLocaleDateString('pt-BR', { weekday: 'long' })}`
+      : capitalize(selected.date.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }))
+    : 'Hoje'
+  const weekRange = view.weekDays.length
+    ? `${view.weekDays[0].date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} a ${view.weekDays[6].date.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`
+    : ''
 
   const kpis: Array<{ label: string; value: number | string; hint: string; icon: LucideIcon; tone: AccentTone }> = [
-    { label: 'Consultas nesta semana', value: appointmentsQuery.data ? view.weekCount : '–', hint: 'Em todas as agendas', icon: CalendarDays, tone: 'blue' },
-    { label: 'Aguardando atendimento', value: stats?.waitingConsultationsCount ?? '–', hint: 'Marcadas e não iniciadas', icon: Clock3, tone: 'amber' },
-    { label: 'Finalizadas no mês', value: stats?.completedConsultationsCount ?? '–', hint: 'Prontuários concluídos', icon: CheckCircle2, tone: 'green' },
-    { label: 'Pacientes cadastrados', value: stats?.patientsCount ?? '–', hint: 'Total na base', icon: Users, tone: 'violet' },
+    { label: 'Consultas hoje', value: appointmentsQuery.data ? view.today.length : '–', hint: 'Em todas as agendas', icon: CalendarDays, tone: 'blue' },
+    { label: 'Aguardando atendimento', value: stats?.waitingConsultationsCount ?? '–', hint: 'Marcadas e não iniciadas', icon: Clock3, tone: 'blue' },
+    { label: 'Finalizadas no mês', value: stats?.completedConsultationsCount ?? '–', hint: 'Prontuários concluídos', icon: CheckCircle2, tone: 'blue' },
+    { label: 'Pacientes cadastrados', value: stats?.patientsCount ?? '–', hint: 'Total na base', icon: Users, tone: 'blue' },
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
-      <header className="relative mb-6 overflow-hidden rounded-xl border border-primary-800 bg-primary-700 px-5 py-5 text-white shadow-panel sm:px-6">
-        <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-white">
-              <Mascote estado={dashboardQuery.isError ? 'atencao' : 'parado'} tamanho="md" />
-            </span>
-            <div>
-              <p className="text-sm font-medium text-primary-100">{dateLabel.charAt(0).toUpperCase() + dateLabel.slice(1)}</p>
-              <h1 className="mt-0.5 text-2xl font-semibold leading-tight tracking-tight text-white">
-                {greeting(now)}{name ? `, ${name}` : ''}
-              </h1>
-              <p className="mt-1 text-sm text-primary-50">
-                {loadingAppointments
-                  ? 'Carregando o seu dia...'
-                  : view.today.length
-                    ? `Você tem ${view.today.length} ${view.today.length === 1 ? 'consulta' : 'consultas'} hoje${nextToday ? `, a próxima às ${timeLabel(nextToday.scheduledAt as string)}` : ''}.`
-                    : 'Sua agenda de hoje está livre.'}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link href="/patients/new" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white/30 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 focus-visible:ring-white"><UserPlus className="h-4 w-4" aria-hidden="true" /> Novo paciente</Link>
-            <Link href="/agendas" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-white bg-white px-4 py-2 text-sm font-semibold text-primary-800 shadow-button hover:bg-primary-50 focus-visible:ring-white"><CalendarPlus className="h-4 w-4" aria-hidden="true" /> Marcar consulta</Link>
-          </div>
-        </div>
-      </header>
+    <div className="mx-auto w-full max-w-[1328px] px-4 py-6 lg:px-8 lg:py-8">
+      <PageHeader
+        eyebrow={capitalize(dateLabel)}
+        title={`${greeting(now)}${name ? `, ${name}` : ''}.`}
+        description={loadingAppointments
+          ? 'Carregando o seu dia...'
+          : view.today.length
+            ? `Você tem ${view.today.length} ${view.today.length === 1 ? 'consulta' : 'consultas'} hoje${nextToday ? `. A próxima começa às ${timeLabel(nextToday.scheduledAt as string)}` : ''}.`
+            : 'Sua agenda de hoje está livre.'}
+        actions={(
+          <>
+            <Link href="/patients/new" className="btn-secondary"><UserPlus className="h-4 w-4" aria-hidden="true" /> Novo paciente</Link>
+            <Link href="/agendas" className="btn-primary"><CalendarPlus className="h-4 w-4" aria-hidden="true" /> Marcar consulta</Link>
+          </>
+        )}
+      />
+
+      <section aria-labelledby="summary-title">
+        <h2 id="summary-title" className="section-label text-sidebar-muted">Resumo</h2>
+        <StatStrip>
+          {kpis.map((kpi) => <StatCard key={kpi.label} {...kpi} />)}
+        </StatStrip>
+      </section>
 
       {view.inProgress.map((item) => (
-        <div key={item.id} className="mb-5 flex flex-col gap-3 rounded-xl border border-l-4 border-amber-200 border-l-amber-400 bg-amber-50 px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between" role="status">
+        <div key={item.id} className="mt-6 flex flex-col gap-3 rounded-2xl bg-state-warn-soft px-5 py-4 sm:flex-row sm:items-center sm:justify-between" role="status">
           <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700 ring-4 ring-amber-50" aria-hidden="true">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-state-warn" aria-hidden="true">
               <PlayCircle className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-base font-semibold text-amber-950">Atendimento em andamento com {item.patientName}</p>
-              <p className="text-sm text-amber-800">
+              <p className="text-base font-semibold text-ink">Atendimento em andamento com {item.patientName}</p>
+              <p className="text-sm text-ink-secondary">
                 Marcado para {new Date(item.scheduledAt as string).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
                 {item.scheduleTitle ? ` na ${item.scheduleTitle}` : ''}. Finalize para liberar o prontuário.
               </p>
@@ -210,216 +213,248 @@ export function DashboardOverview() {
         </div>
       ))}
 
-      <dl className="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {kpis.map((kpi) => <StatCard key={kpi.label} {...kpi} />)}
-      </dl>
-
       {showFirstSteps ? (
-        <SectionCard id="first-steps-title" title="Para começar" icon={Sparkles} tone="blue" className="mb-6">
-          <ol className="grid gap-3 p-4 md:grid-cols-3">
+        <section className="mt-8" aria-labelledby="first-steps-title">
+          <h2 id="first-steps-title" className="section-label">Para começar</h2>
+          <ol className="grid gap-4 md:grid-cols-3">
             {FIRST_STEPS.map((step, index) => (
               <li key={step.href}>
-                <Link href={step.href} className="group flex h-full gap-3 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition-[border-color,background-color,box-shadow] hover:border-primary-200 hover:bg-primary-50/50 hover:shadow-sm">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-semibold tabular-nums text-primary-800">{index + 1}</span>
+                <Link href={step.href} className="card-interactive group flex h-full gap-3 px-5 py-4">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-100 text-sm font-semibold tabular-nums text-primary-700">{index + 1}</span>
                   <span>
-                    <span className="block text-[15px] font-medium text-slate-900 group-hover:text-primary-800">{step.title}</span>
-                    <span className="mt-0.5 block text-sm text-slate-500">{step.description}</span>
+                    <span className="block text-[15px] font-semibold text-ink group-hover:text-primary-700">{step.title}</span>
+                    <span className="mt-0.5 block text-sm text-ink-muted">{step.description}</span>
                   </span>
                 </Link>
               </li>
             ))}
           </ol>
-        </SectionCard>
+        </section>
       ) : null}
 
       {dashboardQuery.isError ? (
-        <div className="mb-6 rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="card mt-6">
           <ErrorState message={dashboardQuery.error.message} onRetry={() => void dashboardQuery.refetch()} />
         </div>
       ) : null}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0 space-y-6">
-          <SectionCard
-            id="today-title"
-            title="Hoje"
-            icon={CalendarClock}
-            tone="blue"
-            subtitle={loadingAppointments
-              ? 'Carregando...'
-              : view.today.length
-                ? `${view.today.length} ${view.today.length === 1 ? 'consulta' : 'consultas'}${nextToday ? ` · próxima às ${timeLabel(nextToday.scheduledAt as string)}` : ''}`
-                : 'Nenhuma consulta marcada para hoje.'}
-            action={(
-              <Link href="/agendas" className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-sm font-medium text-primary-700 hover:bg-primary-50 hover:text-primary-800">
-                Abrir agenda <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Link>
-            )}
-          >
-            {loadingAppointments ? (
-              <LoadingState label="Carregando consultas..." />
-            ) : view.today.length ? (
-              <ol className="space-y-2 p-3">
-                {view.today.map((item) => {
-                  const status = STATUS[item.status] || STATUS.em_espera
-                  const isNext = nextToday?.id === item.id
-                  return (
-                    <li key={item.id}>
-                      <Link
-                        href={`/consultations/${item.id}`}
-                        className={cn(
-                          'grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-xl border px-3 py-3 transition-[border-color,background-color,box-shadow] hover:border-primary-200 hover:shadow-sm',
-                          isNext ? 'border-primary-200 bg-primary-50/70' : 'border-slate-200 bg-slate-50/60 hover:bg-white',
-                        )}
-                      >
-                        <time
-                          className={cn(
-                            'flex h-11 items-center justify-center rounded-lg text-base font-semibold tabular-nums',
-                            isNext ? 'bg-primary-600 text-white shadow-sm' : 'bg-white text-slate-900 ring-1 ring-slate-200',
-                          )}
-                          dateTime={item.scheduledAt as string}
-                        >
+      <div className="mt-8 grid gap-8 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <section className="min-w-0" aria-labelledby="agenda-title">
+          <h2 id="agenda-title" className="section-label">Agenda</h2>
+          <div className="card">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3.5 pt-5">
+              <h3 className="font-serif text-[19px] text-ink">Semana de {weekRange}</h3>
+              <Link href="/agendas" className="text-sm font-semibold text-primary-600 hover:text-primary-700">Abrir agenda</Link>
+            </div>
+            <div className="grid grid-cols-4 gap-2 px-5 sm:grid-cols-7" role="tablist" aria-label="Dias da semana">
+              {view.weekDays.map((day) => {
+                const isToday = day.key === todayKey
+                const isSelected = day.key === selected?.key
+                const count = day.items.length
+                const status = day.closed
+                  ? 'Fechado'
+                  : day.past && !count
+                    ? 'Encerrado'
+                    : count
+                      ? null
+                      : 'Livre'
+                return (
+                  <button
+                    key={day.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={isSelected}
+                    onClick={() => setSelectedDay(day.key)}
+                    className={cn(
+                      'rounded-xl px-3 py-2.5 text-left transition-colors',
+                      isSelected
+                        ? 'bg-sidebar text-white'
+                        : day.closed
+                          ? 'bg-transparent text-ink-muted ring-1 ring-inset ring-line hover:bg-surface-tint'
+                          : 'bg-surface-tint text-ink hover:bg-surface-sunken',
+                    )}
+                  >
+                    <span className={cn('block text-xs font-medium', isSelected ? 'text-sidebar-muted' : 'text-ink-muted')}>
+                      {WEEKDAY_SHORT[day.date.getDay()]}{isToday ? ' · Hoje' : ''}
+                    </span>
+                    <span className={cn('mt-0.5 block text-xl font-bold tabular-nums', day.closed && !isSelected ? 'text-ink-muted' : '')}>
+                      {String(day.date.getDate()).padStart(2, '0')}
+                    </span>
+                    <span className={cn('mt-0.5 block truncate text-xs', isSelected ? 'text-sidebar-muted' : 'text-ink-muted')}>
+                      {status || (
+                        <>
+                          <b className={cn('font-semibold', isSelected ? 'text-primary-300' : 'text-primary-600')}>{count}</b>{' '}
+                          {count === 1 ? 'marcada' : 'marcadas'}
+                        </>
+                      )}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-5 border-t border-line px-5 pb-5 pt-4">
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h3 className="text-[15px] font-semibold text-ink">{selectedTitle}</h3>
+                <p className="text-sm text-ink-muted">
+                  {selected?.items.length
+                    ? `${selected.items.length} ${selected.items.length === 1 ? 'consulta marcada' : 'consultas marcadas'}`
+                    : ''}
+                </p>
+              </div>
+              {loadingAppointments ? (
+                <LoadingState label="Carregando consultas..." />
+              ) : selected?.items.length ? (
+                <ol className="space-y-2">
+                  {selected.items.map((item) => {
+                    const status = STATUS[item.status] || STATUS.em_espera
+                    const isNext = nextAppointment?.id === item.id
+                    return (
+                      <li key={item.id} className="grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 sm:gap-4">
+                        <time className="text-right text-sm font-semibold tabular-nums text-ink" dateTime={item.scheduledAt as string}>
                           {timeLabel(item.scheduledAt as string)}
                         </time>
-                        <span className="flex min-w-0 items-center gap-3">
-                          <Avatar name={item.patientName} size="sm" />
-                          <span className="min-w-0">
-                            <span className="block truncate text-base font-medium text-slate-950">{item.patientName}</span>
-                            <span className="block truncate text-sm text-slate-500">
+                        <Link
+                          href={`/consultations/${item.id}`}
+                          className={cn(
+                            'flex min-w-0 items-center gap-3 rounded-xl px-3.5 py-3 transition-colors',
+                            isNext ? 'bg-primary-100 shadow-[inset_3px_0_0] shadow-primary-600 hover:bg-primary-200/60' : 'bg-surface-tint hover:bg-surface-sunken',
+                          )}
+                        >
+                          <Avatar name={item.patientName} size="sm" className={isNext ? 'bg-white text-primary-700' : 'bg-white'} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[15px] font-semibold text-ink">{item.patientName}</span>
+                            <span className="block truncate text-[13px] text-ink-muted">
                               {[item.scheduleTitle, item.chiefComplaint].filter(Boolean).join(' · ') || 'Consulta'}
                             </span>
                           </span>
-                        </span>
-                        <span className={cn('rounded-full border px-2.5 py-1 text-xs font-medium', isNext ? 'border-primary-200 bg-white text-primary-800' : status.cls)}>
-                          {isNext ? 'Próxima' : status.label}
-                        </span>
-                      </Link>
-                    </li>
-                  )
-                })}
-              </ol>
-            ) : null}
-          </SectionCard>
+                          {isNext ? (
+                            <span className="btn-primary hidden min-h-8 px-3 py-1.5 text-[13px] sm:inline-flex"><Mic className="h-3.5 w-3.5" aria-hidden="true" /> Iniciar</span>
+                          ) : (
+                            <Badge tone={status.tone} className="bg-white">{status.label}</Badge>
+                          )}
+                        </Link>
+                      </li>
+                    )
+                  })}
+                </ol>
+              ) : (
+                <EmptyLine>
+                  {selected?.closed ? 'Sem atendimento neste dia.' : 'Nenhuma consulta marcada neste dia.'}{' '}
+                  <Link href="/agendas" className="font-semibold text-primary-600 hover:text-primary-700">Abrir agenda</Link>
+                </EmptyLine>
+              )}
+            </div>
+          </div>
+        </section>
 
-          <SectionCard
-            id="next-days-title"
-            title="Próximos 7 dias"
-            icon={CalendarRange}
-            tone="violet"
-            subtitle="Consultas marcadas em todas as agendas ativas."
-          >
-            {loadingAppointments ? (
-              <LoadingState label="Carregando consultas..." />
-            ) : view.upcomingDays.length ? (
-              <div className="space-y-3 p-4">
-                {view.upcomingDays.map(([key, items]) => (
-                  <div key={key} className="grid gap-x-6 gap-y-2 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 md:grid-cols-[11rem_minmax(0,1fr)]">
-                    <p className="flex items-center gap-2 text-sm font-semibold text-slate-700">
-                      <span className="h-2 w-2 rounded-full bg-primary-400" aria-hidden="true" />
-                      {dayLabel(key)}
-                    </p>
-                    <ul className="space-y-1">
-                      {items.map((item) => (
-                        <li key={item.id}>
-                          <Link href={`/consultations/${item.id}`} className="-mx-2 flex items-baseline gap-3 rounded-lg px-2 py-1 hover:bg-white hover:shadow-sm">
-                            <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-primary-800">{timeLabel(item.scheduledAt as string)}</span>
-                            <span className="min-w-0 truncate text-[15px] text-slate-900">{item.patientName}</span>
-                            {item.scheduleTitle ? <span className="hidden truncate text-sm text-slate-500 sm:inline">{item.scheduleTitle}</span> : null}
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ))}
+        <aside className="space-y-8">
+          <section aria-labelledby="next-title">
+            <h2 id="next-title" className="section-label">Próximo atendimento</h2>
+            {nextAppointment ? (
+              <div className="card p-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.08em] text-primary-600">
+                  {dateToInput(new Date(nextAppointment.scheduledAt as string)) === todayKey
+                    ? 'Hoje'
+                    : new Date(nextAppointment.scheduledAt as string).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}
+                  {' · '}{timeLabel(nextAppointment.scheduledAt as string)}
+                </p>
+                <p className="mt-2 font-serif text-[26px] font-semibold leading-tight text-ink">{nextAppointment.patientName}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {[nextAppointment.scheduleTitle, nextAppointment.formTemplateName || nextAppointment.formTemplateVersion?.template?.name, nextAppointment.chiefComplaint]
+                    .filter(Boolean)
+                    .map((text) => (
+                      <span key={text as string} className="rounded-lg bg-surface-tint px-2.5 py-1 text-[13px] text-ink-secondary">{text}</span>
+                    ))}
+                </div>
+                <Link href={`/consultations/${nextAppointment.id}`} className="btn-primary mt-5 w-full justify-center py-3">
+                  <Mic className="h-4 w-4" aria-hidden="true" /> Começar atendimento
+                </Link>
               </div>
             ) : (
-              <EmptyLine>Nada marcado para os próximos dias.</EmptyLine>
-            )}
-          </SectionCard>
-        </div>
-
-        <aside className="space-y-6">
-          <SectionCard
-            id="recent-patients-title"
-            title="Pacientes recentes"
-            icon={Users}
-            tone="green"
-            action={<Link href="/patients" className="rounded-lg px-2 py-1 text-sm font-medium text-primary-700 hover:bg-primary-50 hover:text-primary-800">Ver todos</Link>}
-          >
-            {recentPatientsQuery.isLoading ? (
-              <LoadingState label="Carregando pacientes..." />
-            ) : recentPatientsQuery.data?.items.length ? (
-              <ul className="space-y-1 p-2">
-                {recentPatientsQuery.data.items.map((patient) => (
-                  <li key={patient.id}>
-                    <Link href={`/patients/${patient.id}`} className="flex items-center gap-3 rounded-xl border border-transparent px-3 py-2.5 transition-[border-color,background-color,box-shadow] hover:border-slate-200 hover:bg-slate-50 hover:shadow-sm">
-                      <Avatar name={patient.name} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-slate-900">{patient.name}</span>
-                        <span className="block truncate text-sm text-slate-500">{formatPhone(patient.phone) || patient.email || 'Sem contato cadastrado'}</span>
-                      </span>
-                      {patient.allergies ? (
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-50 ring-1 ring-red-200">
-                          <AlertTriangle className="h-3.5 w-3.5 text-red-600" aria-label={`Alergias: ${patient.allergies}`} />
-                        </span>
-                      ) : null}
-                      <ChevronRight className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            ) : (
               <EmptyLine>
-                Nenhum paciente ainda.{' '}
-                <Link href="/patients/new" className="font-medium text-primary-700 hover:text-primary-800">Cadastrar</Link>
+                Nenhuma consulta marcada pela frente.{' '}
+                <Link href="/agendas" className="font-semibold text-primary-600 hover:text-primary-700">Marcar consulta</Link>
               </EmptyLine>
             )}
-          </SectionCard>
+          </section>
 
-          <SectionCard
-            id="agendas-title"
-            title="Agendas"
-            icon={CalendarDays}
-            tone="amber"
-            action={<Link href="/settings" className="rounded-lg px-2 py-1 text-sm font-medium text-primary-700 hover:bg-primary-50 hover:text-primary-800">Gerenciar</Link>}
-          >
-            {dashboardQuery.isLoading ? (
-              <LoadingState label="Carregando agendas..." />
-            ) : agendas.length ? (
-              <ul className="space-y-2 p-3">
+          <section aria-labelledby="recent-patients-title">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 id="recent-patients-title" className="section-label mb-0">Pacientes recentes</h2>
+              <Link href="/patients" className="text-sm font-semibold text-primary-600 hover:text-primary-700">Ver todos</Link>
+            </div>
+            <div className="card px-2 py-1.5">
+              {recentPatientsQuery.isLoading ? (
+                <LoadingState label="Carregando pacientes..." />
+              ) : recentPatientsQuery.data?.items.length ? (
+                <ul className="divide-y divide-line">
+                  {recentPatientsQuery.data.items.map((patient) => (
+                    <li key={patient.id}>
+                      <Link href={`/patients/${patient.id}`} className="flex items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-surface-tint">
+                        <Avatar name={patient.name} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] font-semibold text-ink">{patient.name}</span>
+                          <span className="block truncate text-[13px] text-ink-muted">{formatPhone(patient.phone) || patient.email || 'Sem contato cadastrado'}</span>
+                        </span>
+                        {patient.allergies ? (
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-state-danger-soft">
+                            <AlertTriangle className="h-3.5 w-3.5 text-state-danger" aria-label={`Alergias: ${patient.allergies}`} />
+                          </span>
+                        ) : null}
+                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-3 py-4 text-sm text-ink-muted">
+                  Nenhum paciente ainda.{' '}
+                  <Link href="/patients/new" className="font-semibold text-primary-600 hover:text-primary-700">Cadastrar</Link>
+                </p>
+              )}
+            </div>
+          </section>
+
+          {agendas.length > 1 ? (
+            <section aria-labelledby="agendas-title">
+              <div className="mb-3 flex items-baseline justify-between">
+                <h2 id="agendas-title" className="section-label mb-0">Agendas</h2>
+                <Link href="/settings" className="text-sm font-semibold text-primary-600 hover:text-primary-700">Gerenciar</Link>
+              </div>
+              <ul className="card divide-y divide-line px-2 py-1.5">
                 {agendas.map((agenda) => (
                   <li key={agenda.id}>
-                    <Link href={`/agendas/${agenda.id}`} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5 transition-[border-color,background-color,box-shadow] hover:border-primary-200 hover:bg-white hover:shadow-sm">
+                    <Link href={`/agendas/${agenda.id}`} className="flex items-center gap-3 rounded-xl px-3 py-3 hover:bg-surface-tint">
                       <span
-                        className={cn('h-2.5 w-2.5 shrink-0 rounded-full ring-4', agenda.status === 'ativa' ? 'bg-emerald-500 ring-emerald-100' : 'bg-slate-300 ring-slate-100')}
+                        className={cn('h-2 w-2 shrink-0 rounded-full', agenda.status === 'ativa' ? 'bg-state-ok' : 'bg-line-strong')}
                         aria-label={agenda.status === 'ativa' ? 'Ativa' : 'Inativa'}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-slate-900">{agenda.title}</span>
-                        <span className="block truncate text-sm text-slate-500">{agenda.specialty}</span>
+                        <span className="block truncate text-[15px] font-semibold text-ink">{agenda.title}</span>
+                        <span className="block truncate text-[13px] text-ink-muted">{agenda.specialty}</span>
                       </span>
-                      <span className="shrink-0 rounded-lg bg-white px-2 py-1 text-right text-sm text-slate-500 ring-1 ring-slate-200">
-                        <span className="font-semibold tabular-nums text-slate-900">{agenda.appointmentsThisMonthCount}</span> no mês
+                      <span className="shrink-0 text-[13px] text-ink-muted">
+                        <b className="font-semibold tabular-nums text-ink">{agenda.appointmentsThisMonthCount}</b> no mês
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
-            ) : (
-              <EmptyLine>
-                Nenhuma agenda criada.{' '}
-                <Link href="/settings" className="font-medium text-primary-700 hover:text-primary-800">Criar agenda</Link>
-              </EmptyLine>
-            )}
-          </SectionCard>
+            </section>
+          ) : null}
         </aside>
       </div>
     </div>
   )
 }
 
+function capitalize(text: string) {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
 function EmptyLine({ children }: { children: ReactNode }) {
   return (
-    <p className="m-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-4 text-sm text-slate-500">{children}</p>
+    <p className="rounded-xl bg-surface-tint px-4 py-4 text-sm text-ink-muted">{children}</p>
   )
 }

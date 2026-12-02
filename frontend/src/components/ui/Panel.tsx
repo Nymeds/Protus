@@ -20,7 +20,7 @@ export function Panel({
       className={cn(
         'flex min-h-0 min-w-0 flex-col',
         variant === 'card'
-          ? 'overflow-hidden rounded-xl border border-line bg-surface-tint shadow-panel'
+          ? 'overflow-hidden rounded-2xl bg-surface'
           : 'bg-surface',
         className
       )}
@@ -45,9 +45,9 @@ export function PanelHeader({
   children?: ReactNode
 }) {
   return (
-    <header className={cn('shrink-0 border-b border-line bg-surface-subtle', className)}>
-      <div className="flex min-h-11 items-center gap-2 px-3">
-        <h2 id={titleId} className="eyebrow text-ink-secondary">{title}</h2>
+    <header className={cn('shrink-0 border-b border-line bg-surface', className)}>
+      <div className="flex min-h-12 items-center gap-2 px-4">
+        <h2 id={titleId} className="text-[15px] font-semibold text-ink">{title}</h2>
         {meta}
         {actions ? <div className="ml-auto flex items-center gap-1">{actions}</div> : null}
       </div>
@@ -81,10 +81,10 @@ export function PanelEmpty({ title, description, mascote, icon: Icon }: {
   icon?: LucideIcon
 }) {
   return (
-    <div className="m-3 rounded-lg border border-dashed border-line-strong bg-surface px-5 py-8 text-center">
+    <div className="m-4 rounded-xl bg-surface-tint px-5 py-8 text-center">
       {mascote ? <Mascote estado={mascote} tamanho="md" className="mx-auto mb-3 block" /> : null}
       {!mascote && Icon ? (
-        <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-line bg-surface-subtle text-ink-muted" aria-hidden="true">
+        <span className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink-muted" aria-hidden="true">
           <Icon className="h-5 w-5" />
         </span>
       ) : null}

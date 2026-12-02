@@ -24,6 +24,32 @@ const PUBLIC_ROUTES = new Set([
   'POST:/api/auth/register',
 ])
 
+/**
+ * Fora de produção, aceita a tela aberta por 127.0.0.1 ou pelo IP da rede local (ex.: o
+ * endereço "Network" que o Next mostra), desde que na mesma porta de uma origem do FRONTEND_URL.
+ */
+export function isDevNetworkOrigin(origin: string, allowedOrigins: string[], env = process.env) {
+  if (env.NODE_ENV === 'production') return false
+  try {
+    const url = new URL(origin)
+    if (url.protocol !== 'http:') return false
+    const host = url.hostname
+    const localHost =
+      host === 'localhost' || host === '127.0.0.1' || host === '[::1]' ||
+      /^10\./.test(host) || /^192\.168\./.test(host) || /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    if (!localHost) return false
+    return allowedOrigins.some((allowed) => {
+      try {
+        return new URL(allowed).port === url.port
+      } catch {
+        return false
+      }
+    })
+  } catch {
+    return false
+  }
+}
+
 export function buildServer() {
   const server = Fastify({
     routerOptions: {
@@ -54,7 +80,7 @@ export function buildServer() {
         .map((item) => item.trim())
         .filter(Boolean)
 
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || isDevNetworkOrigin(origin, allowedOrigins)) {
         callback(null, true)
         return
       }

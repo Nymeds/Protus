@@ -4,13 +4,13 @@ import { cn } from '@/components/shared/utils'
 export type BadgeTone = 'neutral' | 'accent' | 'info' | 'warn' | 'danger' | 'ok' | 'restricted'
 
 const TONES: Record<BadgeTone, string> = {
-  neutral: 'border-line bg-surface-subtle text-ink-secondary',
-  accent: 'border-primary-200 bg-primary-50 text-primary-800',
-  info: 'border-state-info-line bg-state-info-soft text-state-info',
-  warn: 'border-state-warn-line bg-state-warn-soft text-state-warn',
-  danger: 'border-state-danger-line bg-state-danger-soft text-state-danger',
-  ok: 'border-state-ok-line bg-state-ok-soft text-state-ok',
-  restricted: 'border-state-restricted-line bg-state-restricted-soft text-state-restricted',
+  neutral: 'bg-surface-sunken text-ink-secondary',
+  accent: 'bg-primary-100 text-primary-700',
+  info: 'bg-state-info-soft text-state-info',
+  warn: 'bg-state-warn-soft text-state-warn',
+  danger: 'bg-state-danger-soft text-state-danger',
+  ok: 'bg-state-ok-soft text-state-ok',
+  restricted: 'bg-state-restricted-soft text-state-restricted',
 }
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -22,7 +22,7 @@ export function Badge({ tone = 'neutral', className, ...props }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-2xs font-medium shadow-[0_1px_0_rgb(22_40_64/0.03)]',
+        'inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-transparent px-2.5 text-xs font-semibold',
         TONES[tone],
         className
       )}

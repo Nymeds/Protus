@@ -15,19 +15,6 @@ import type { QuarantineReviewItem } from './review-model'
 
 const DOCUMENT_KINDS: readonly ClinicalDocumentKind[] = ['compartilhavel', 'restrito']
 
-/** Marca de cor discreta da aba (cor escolhida no editor de formulários). */
-const TAB_ACCENT: Record<string, { bar: string }> = {
-  azul: { bar: 'bg-sky-600' },
-  verde: { bar: 'bg-emerald-600' },
-  amarelo: { bar: 'bg-amber-500' },
-  vermelho: { bar: 'bg-rose-600' },
-  roxo: { bar: 'bg-violet-600' },
-  cinza: { bar: 'bg-slate-500' },
-  turquesa: { bar: 'bg-primary-600' },
-  rosa: { bar: 'bg-pink-600' },
-}
-const DEFAULT_ACCENT = TAB_ACCENT.turquesa
-
 export interface DynamicRecordFormProps {
   documents: ClinicalFormDocument[]
   documentKind: ClinicalDocumentKind
@@ -86,9 +73,9 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
 
   return (
     <Panel variant="card" aria-label="Formulário" className={cn('flex-1', className)}>
-      <div className="shrink-0 border-b border-line bg-surface-subtle">
-        <div className="flex min-h-11 items-center gap-2 px-3">
-          <div className="inline-flex rounded-control border border-line bg-surface-sunken p-0.5" role="tablist" aria-label="Documento clínico">
+      <div className="shrink-0 border-b border-line bg-surface">
+        <div className="flex min-h-12 items-center gap-2 px-3 pt-2 sm:px-4">
+          <div className="inline-flex rounded-[10px] bg-surface-tint p-1" role="tablist" aria-label="Documento clínico">
             {DOCUMENT_KINDS.map((kind) => (
               <button
                 key={kind}
@@ -98,10 +85,10 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
                 aria-label={kind === 'restrito' ? 'Registro restrito' : 'Prontuário'}
                 onClick={() => onDocumentKindChange(kind)}
                 className={cn(
-                  'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium transition-colors',
+                  'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-[13px] font-medium transition-colors',
                   documentKind === kind
-                    ? cn('bg-surface shadow-sm ring-1', kind === 'restrito' ? 'text-state-restricted ring-state-restricted-line' : 'text-primary-800 ring-primary-200')
-                    : 'text-ink-muted hover:text-ink-secondary'
+                    ? cn('bg-surface shadow-[0_1px_2px_rgb(15_23_42/0.08)]', kind === 'restrito' ? 'text-state-restricted' : 'text-ink')
+                    : 'text-ink-muted hover:text-ink'
                 )}
               >
                 {kind === 'restrito'
@@ -115,7 +102,7 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
           </div>
           {headerActions ? <div className="ml-auto flex items-center gap-2">{headerActions}</div> : null}
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-2 pb-1.5 scrollbar-hide" aria-label="Abas do prontuário">
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-2 pt-1.5 scrollbar-hide sm:px-4" aria-label="Abas do prontuário">
           {activeDocument?.tabs.map((tab) => {
             const active = activeTab?.id === tab.id
             return (
@@ -126,10 +113,10 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
                 aria-current={active ? 'page' : undefined}
                 title={tabTitle?.(tab)}
                 className={cn(
-                  'relative inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors',
+                  'relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium transition-colors',
                   active
-                    ? 'border-line bg-surface font-medium text-ink shadow-sm'
-                    : 'border-transparent text-ink-muted hover:bg-surface hover:text-ink-secondary'
+                    ? 'bg-primary-100 text-primary-700'
+                    : 'text-ink-muted hover:bg-surface-tint hover:text-ink'
                 )}
               >
                 {tab.label}
@@ -140,10 +127,10 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
         </nav>
       </div>
 
-      <PanelBody ref={bodyRef} className="px-3 pb-16 pt-3 sm:px-5 lg:pt-4">
+      <PanelBody ref={bodyRef} className="bg-surface px-3 pb-16 pt-5 sm:px-6 lg:px-8 lg:pt-7">
         <div className="mx-auto w-full max-w-[1100px]">
           {documentKind === 'restrito' ? (
-            <div className="mb-3 flex items-start gap-2 rounded-xl border border-state-restricted-line border-l-4 border-l-state-restricted bg-state-restricted-soft px-3 py-2.5 shadow-sm">
+            <div className="mb-4 flex items-start gap-2 rounded-xl bg-state-restricted-soft px-4 py-3">
               <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-state-restricted" aria-hidden="true" />
               <p className="text-xs text-state-restricted">
                 <span className="font-semibold">Registro clínico restrito.</span>{' '}
@@ -152,15 +139,14 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
             </div>
           ) : null}
           {activeTab ? (
-            <section className="overflow-hidden rounded-lg border border-line bg-surface shadow-panel">
-              <header className="flex items-center gap-2.5 border-b border-line bg-surface px-4 py-3 sm:px-5">
-                <span className={cn('h-4 w-[3px] rounded-full', (TAB_ACCENT[activeTab.color] || DEFAULT_ACCENT).bar)} aria-hidden="true" />
-                <h2 className="text-sm font-semibold text-ink">{activeTab.label}</h2>
-                <span className="ml-auto text-2xs text-ink-muted">
+            <section>
+              <header className="mb-4 flex items-baseline gap-3">
+                <h2 className="font-serif text-2xl font-semibold text-ink sm:text-[28px]">{activeTab.label}</h2>
+                <span className="ml-auto text-[13px] text-ink-muted">
                   {countFields(activeTab)} {countFields(activeTab) === 1 ? 'campo' : 'campos'}
                 </span>
               </header>
-              <div className="bg-surface-subtle px-4 py-4 sm:px-5">
+              <div>
               <DynamicTabRenderer
                 tab={activeTab}
                 documentKind={documentKind}
@@ -175,7 +161,7 @@ export const DynamicRecordForm = forwardRef<HTMLDivElement, DynamicRecordFormPro
               </div>
             </section>
           ) : (
-            <div className="rounded-xl border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-ink-muted shadow-sm">
+            <div className="rounded-xl bg-surface-tint p-8 text-center text-sm text-ink-muted">
               Nenhuma aba foi cadastrada neste documento.
             </div>
           )}

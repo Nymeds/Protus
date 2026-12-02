@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
-  ClipboardList,
   Clock3,
   Copy,
   FileCheck2,
@@ -58,9 +57,9 @@ const STATUS_LABEL: Record<FormTemplateStatus, string> = {
 }
 
 const STATUS_STYLE: Record<FormTemplateStatus, string> = {
-  rascunho: 'border-amber-200 bg-amber-50 text-amber-700',
-  publicado: 'border-emerald-200 bg-emerald-50 text-emerald-700',
-  arquivado: 'border-slate-200 bg-slate-100 text-slate-600',
+  rascunho: 'bg-state-warn-soft text-state-warn',
+  publicado: 'bg-state-ok-soft text-state-ok',
+  arquivado: 'bg-surface-sunken text-ink-secondary',
 }
 
 function formatDate(value: string) {
@@ -381,7 +380,7 @@ export function FormTemplatesManager() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
+    <div className="mx-auto w-full max-w-[1328px] px-4 py-6 lg:px-8 lg:py-8">
       {nameDialog ? (
         <NameDialog
           dialog={nameDialog}
@@ -396,7 +395,7 @@ export function FormTemplatesManager() {
       {versionsTemplate ? <VersionsDialog template={versionsTemplate} onClose={() => setVersionsTemplate(null)} /> : null}
 
       <PageHeader
-        icon={ClipboardList}
+        eyebrow="Modelos de prontuário"
         title="Formulários clínicos"
         description="Monte os campos do prontuário e defina o que a IA pode preencher. As consultas usam sempre a última versão publicada."
         actions={
@@ -407,13 +406,18 @@ export function FormTemplatesManager() {
         }
       />
 
-      <dl className="grid gap-4 sm:grid-cols-3" aria-label="Resumo dos formulários">
-        <StatCard label="Rascunhos" value={counts.rascunho} hint="Ainda não usados em consultas" icon={FilePen} tone="amber" />
-        <StatCard label="Publicados" value={counts.publicado} hint="Disponíveis para as agendas" icon={FileCheck2} tone="green" />
+      <dl
+        className="grid rounded-2xl bg-surface sm:grid-cols-3 [&>*]:border-line [&>*+*]:border-t sm:[&>*+*]:border-l sm:[&>*+*]:border-t-0"
+        aria-label="Resumo dos formulários"
+      >
+        <StatCard label="Rascunhos · ainda não usados" value={counts.rascunho} hint="Ainda não usados em consultas" icon={FilePen} tone="blue" />
+        <StatCard label="Publicados · disponíveis nas agendas" value={counts.publicado} hint="Disponíveis para as agendas" icon={FileCheck2} tone="blue" />
         <StatCard label="Padrões por especialidade" value={templates.filter((item) => item.isDefault).length} hint="Usados quando a agenda não escolhe" icon={Star} tone="blue" />
       </dl>
 
-      <div className="mt-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Filtrar formulários">
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <h2 className="section-label mb-0">Seus formulários</h2>
+      <div className="flex gap-1 overflow-x-auto" role="tablist" aria-label="Filtrar formulários">
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -422,14 +426,15 @@ export function FormTemplatesManager() {
             aria-selected={filter === item.id}
             onClick={() => setFilter(item.id)}
             className={cn(
-              'min-h-9 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
-              filter === item.id ? 'bg-primary-50 text-primary-800 shadow-sm ring-1 ring-primary-200' : 'text-slate-600 hover:bg-slate-100'
+              'min-h-9 whitespace-nowrap rounded-lg px-3 text-sm font-medium transition-colors',
+              filter === item.id ? 'bg-surface text-ink' : 'text-ink-muted hover:text-ink'
             )}
           >
             {item.label}{' '}
-            <span className={cn('ml-1 rounded-full px-1.5 py-0.5 text-xs tabular-nums', filter === item.id ? 'bg-white text-primary-800' : 'bg-slate-100 text-slate-500')}>{counts[item.id]}</span>
+            <span className="ml-1 text-xs tabular-nums text-ink-muted">{counts[item.id]}</span>
           </button>
         ))}
+      </div>
       </div>
 
       <section className="mt-4" aria-live="polite">
@@ -458,17 +463,17 @@ export function FormTemplatesManager() {
             const archiveRestriction = getArchiveRestriction(template)
             const pendingChanges = hasUnpublishedChanges(template)
             return (
-              <article key={template.id} className="relative flex min-h-64 flex-col overflow-visible rounded-lg border border-slate-200 bg-white">
+              <article key={template.id} className="relative flex min-h-64 flex-col overflow-visible rounded-2xl bg-surface">
               <div className="flex items-start justify-between gap-3 p-5">
                 <div className="flex min-w-0 items-start gap-3">
                                     <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className={cn('rounded border px-2 py-0.5 text-xs font-medium', STATUS_STYLE[template.status])}>{STATUS_LABEL[template.status]}</span>
-                      {template.isDefault ? <span className="inline-flex items-center gap-1 rounded border border-primary-200 bg-primary-50 px-2 py-0.5 text-xs font-medium text-primary-700"><Star className="h-3 w-3" />Padrão</span> : null}
-                      {template.status !== 'arquivado' && template.latestVersion && pendingChanges ? <span className="rounded border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700">Alterações não publicadas</span> : null}
+                      <span className={cn('inline-flex h-[22px] items-center rounded-full px-2.5 text-xs font-semibold', STATUS_STYLE[template.status])}>{STATUS_LABEL[template.status]}</span>
+                      {template.isDefault ? <span className="inline-flex h-[22px] items-center rounded-full bg-surface-sunken px-2.5 text-xs font-semibold text-ink-secondary">Padrão</span> : null}
+                      {template.status !== 'arquivado' && template.latestVersion && pendingChanges ? <span className="inline-flex h-[22px] items-center rounded-full bg-state-warn-soft px-2.5 text-xs font-semibold text-state-warn">Alterações não publicadas</span> : null}
                     </div>
-                    <h2 className="mt-2 line-clamp-2 text-lg font-semibold leading-snug text-slate-950" title={template.name}>{template.name}</h2>
-                    <p className="mt-0.5 text-sm text-slate-500">{specialtyLabel(template.specialtyCode)}</p>
+                    <h3 className="mt-3 line-clamp-2 font-serif text-xl font-semibold leading-snug text-ink" title={template.name}>{template.name}</h3>
+                    <p className="mt-0.5 text-[15px] text-ink-muted">{specialtyLabel(template.specialtyCode)}</p>
                   </div>
                 </div>
 
@@ -506,20 +511,20 @@ export function FormTemplatesManager() {
                 </div>
               </div>
 
-              <div className="mx-5 grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+              <div className="mx-5 grid grid-cols-2 gap-2 border-t border-line pt-4 text-sm">
                 <div>
-                  <p className="text-slate-500">Versão publicada</p>
-                  <p className="mt-1 font-semibold text-slate-800">{template.latestVersion ? `v${template.latestVersion.version}` : 'Nenhuma'}</p>
+                  <p className="text-ink-muted">Versão publicada</p>
+                  <p className="mt-0.5 font-semibold text-ink">{template.latestVersion ? `v${template.latestVersion.version}` : 'Nenhuma'}</p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Última edição</p>
-                  <p className="mt-1 font-semibold text-slate-800">{formatDate(template.updatedAt)}</p>
+                  <p className="text-ink-muted">Última edição</p>
+                  <p className="mt-0.5 font-semibold text-ink">{formatDate(template.updatedAt)}</p>
                 </div>
               </div>
 
-              <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-slate-100 p-4">
+              <div className="mt-auto flex flex-wrap items-center gap-2 p-5 pt-4">
                 {template.status !== 'arquivado' ? (
-                  <Link href={`/formularios/${template.id}`} className="inline-flex min-h-9 flex-1 items-center justify-center gap-2 rounded-md border border-primary-600 bg-primary-600 px-3 py-2 text-sm font-medium text-white hover:bg-primary-700">
+                  <Link href={`/formularios/${template.id}`} className="btn-primary flex-1 justify-center">
                     <Pencil className="h-4 w-4" />Editar
                   </Link>
                 ) : null}
@@ -543,11 +548,11 @@ export function FormTemplatesManager() {
             <button
               type="button"
               onClick={() => setNameDialog({ mode: 'create' })}
-              className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-slate-300 bg-white/60 p-6 text-center transition-colors hover:border-primary-300 hover:bg-primary-50/40"
+              className="flex min-h-64 flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-line-strong p-6 text-center transition-colors hover:border-primary-300 hover:bg-surface/60"
             >
-              <FilePlus2 className="h-6 w-6 text-slate-500" aria-hidden="true" />
-              <span className="text-base font-semibold text-slate-900">Criar outro formulário</span>
-              <span className="max-w-xs text-sm text-slate-500">Parta de um modelo base e ajuste os campos, as abas e o que a IA pode preencher.</span>
+              <span className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-primary-100 text-primary-600" aria-hidden="true"><Plus className="h-5 w-5" /></span>
+              <span className="font-serif text-xl font-semibold text-ink">Criar outro formulário</span>
+              <span className="max-w-xs text-sm text-ink-muted">Parta de um modelo base e ajuste os campos, as abas e o que a IA pode preencher.</span>
             </button>
           ) : null}
         </div>

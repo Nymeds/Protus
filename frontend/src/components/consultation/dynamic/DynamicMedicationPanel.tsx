@@ -358,7 +358,7 @@ export function DynamicMedicationPanel({
           })}
         </div>
       ) : (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center">
+        <div className="rounded-xl bg-surface-tint p-5 text-center">
           <Pill className="mx-auto h-5 w-5 text-slate-400" aria-hidden="true" />
           <p className="mt-2 text-xs font-medium text-slate-700">Nenhuma referência consultada</p>
           <p className="mt-1 text-[11px] text-slate-500">Busque um medicamento para conferir a fonte antes de aceitar qualquer informação.</p>

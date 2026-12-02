@@ -20,8 +20,9 @@ import {
   CaptureStatus,
 } from '@/types'
 import { notifySessionExpired } from './client-session'
+import { resolveApiBase } from './api-base'
 
-export const BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
+export const BASE = resolveApiBase()
 
 export interface ApiErrorPayload {
   error?: string

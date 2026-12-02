@@ -8,46 +8,46 @@
  */
 @layer base {
   :root {
-    /* Superfícies: fundo azul-névoa (harmoniza com o azul-bebê da marca) e
-       cartões quase brancos; as áreas grandes nunca são branco puro.
-       Contraste conferido (WCAG AA): ink-muted ≥ 4.7:1 em todas as superfícies. */
-    --canvas: 233 240 247;
-    --surface: 252 253 255;
-    --surface-subtle: 246 249 252;
-    --surface-sunken: 224 233 242;
-    /* Fundo dos painéis em cartão: entre a tela e os campos brancos. */
-    --surface-tint: 241 246 251;
+    /* Visual "faixa marinho": fundo cinza neutro, cartões brancos sem sombra,
+       azul-marinho no topo e nas faixas de título, um único azul de acento.
+       Contraste conferido (WCAG AA): ink-muted ≥ 4.6:1 em todas as superfícies. */
+    --canvas: 241 242 244;
+    --surface: 255 255 255;
+    --surface-subtle: 247 248 249;
+    --surface-sunken: 236 238 241;
+    /* Fundo de áreas internas dos cartões (listas, horários, painéis). */
+    --surface-tint: 244 245 247;
 
-    /* Linhas */
-    --line: 218 227 237;
-    --line-strong: 194 207 221;
+    /* Linhas: discretas, só onde separam conteúdo. */
+    --line: 230 232 236;
+    --line-strong: 211 215 222;
 
     /* Texto */
-    --ink: 22 32 46;
-    --ink-secondary: 64 76 92;
-    --ink-muted: 90 102 118;
+    --ink: 27 37 51;
+    --ink-secondary: 58 70 87;
+    --ink-muted: 93 104 120;
     --ink-inverse: 255 255 255;
 
-    /* Menu lateral escuro (azul-marinho do painel da tela de entrada) */
-    --sidebar: 15 26 43;
-    --sidebar-raised: 28 42 64;
-    --sidebar-ink: 230 236 244;
-    --sidebar-muted: 150 165 186;
+    /* Azul-marinho do topo e das faixas de título */
+    --sidebar: 20 36 58;
+    --sidebar-raised: 31 52 82;
+    --sidebar-ink: 255 255 255;
+    --sidebar-muted: 159 179 204;
 
     /* Estados. info = sugestão a revisar; warn = revisão obrigatória/hipótese;
        danger = quarentena/risco; ok = confirmado; restricted = registro restrito. */
-    --state-info: 30 94 140;
-    --state-info-soft: 237 244 250;
-    --state-info-line: 178 205 227;
-    --state-warn: 146 84 10;
-    --state-warn-soft: 253 246 232;
-    --state-warn-line: 237 205 146;
-    --state-danger: 176 40 31;
-    --state-danger-soft: 253 241 240;
-    --state-danger-line: 240 190 185;
-    --state-ok: 27 112 72;
-    --state-ok-soft: 236 246 240;
-    --state-ok-line: 173 216 192;
+    --state-info: 40 91 144;
+    --state-info-soft: 232 239 247;
+    --state-info-line: 191 210 232;
+    --state-warn: 154 91 14;
+    --state-warn-soft: 255 243 224;
+    --state-warn-line: 240 206 150;
+    --state-danger: 179 65 43;
+    --state-danger-soft: 253 238 235;
+    --state-danger-line: 242 196 186;
+    --state-ok: 31 115 82;
+    --state-ok-soft: 229 244 238;
+    --state-ok-line: 176 220 199;
     --state-restricted: 92 74 140;
     --state-restricted-soft: 244 242 250;
     --state-restricted-line: 208 200 232;
@@ -66,6 +66,12 @@
   h2,
   h3 {
     letter-spacing: -0.01em;
+  }
+
+  /* Títulos de página e de seção usam a serifa da marca. */
+  .font-serif {
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
 
   /* Caixas de seleção e rádios desenhados (sem o visual nativo). */
@@ -138,8 +144,7 @@
 
   /* Campo "preenchido": fundo levemente tingido que vira branco no foco. */
   .form-input {
-    @apply min-h-10 w-full rounded-lg border border-line bg-surface-subtle px-3.5 py-2 text-sm text-ink
-           shadow-[inset_0_1px_2px_rgb(22_40_64/0.05)]
+    @apply min-h-10 w-full rounded-[10px] border border-transparent bg-surface-tint px-3.5 py-2 text-sm text-ink
            placeholder:text-ink-muted/80
            hover:border-line-strong hover:bg-surface
            focus:border-primary-400 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-primary-100
@@ -155,15 +160,15 @@
   }
 
   .btn-primary {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary-700 bg-primary-600 px-4 py-2
-           text-sm font-semibold text-white shadow-button hover:bg-primary-700
+    @apply inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-transparent bg-primary-600 px-4 py-2
+           text-sm font-semibold text-white hover:bg-primary-700
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1
            disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 py-2
-           text-sm font-semibold text-ink-secondary shadow-button hover:border-primary-300 hover:bg-primary-50/40 hover:text-ink
+    @apply inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-transparent bg-surface-sunken px-4 py-2
+           text-sm font-semibold text-ink hover:bg-line-strong/60
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1;
   }
 
@@ -173,14 +178,54 @@
            focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-state-danger focus-visible:ring-offset-1;
   }
 
+  /* Cartão: branco, cantos de 16px, sem contorno nem sombra. */
   .card {
-    @apply rounded-xl border border-line bg-surface shadow-panel;
+    @apply rounded-2xl border border-transparent bg-surface;
   }
 
-  /* Cartão clicável: realça contorno e sombra no hover. */
+  /* Cartão clicável: o fundo escurece de leve no hover. */
   .card-interactive {
-    @apply rounded-xl border border-line bg-surface shadow-panel transition-[border-color,box-shadow] duration-200
-           hover:border-line-strong hover:shadow-raised;
+    @apply rounded-2xl border border-transparent bg-surface transition-colors duration-150
+           hover:border-line-strong;
+  }
+
+  /*
+   * Faixa marinho no topo das páginas (PageHeader). Ela ocupa a largura toda
+   * da tela, mesmo dentro de um contêiner centralizado, e o primeiro bloco
+   * depois dela sobe para ficar sobre a borda inferior.
+   */
+  .page-band {
+    @apply relative isolate text-white;
+  }
+  .page-band::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: -120px;
+    bottom: 0;
+    left: 50%;
+    width: 100vw;
+    margin-left: -50vw;
+    background: rgb(var(--sidebar));
+  }
+  .page-band + * {
+    position: relative;
+    margin-top: -3.5rem;
+  }
+
+  /* Botões dentro da faixa: escuro para o secundário, azul claro para o principal. */
+  .page-band .btn-secondary,
+  .page-band [data-variant='secondary'] {
+    @apply border-transparent bg-sidebar-raised text-white hover:bg-[#2A4466] hover:text-white;
+  }
+  .page-band .btn-primary,
+  .page-band [data-variant='primary'] {
+    @apply border-transparent bg-[#5DA2E6] text-[#0D1B2C] hover:bg-[#78B3EC];
+  }
+
+  /* Rótulo de seção acima de um bloco: caixa alta, cinza, com espaço. */
+  .section-label {
+    @apply mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-ink-muted;
   }
 
   .section-title {

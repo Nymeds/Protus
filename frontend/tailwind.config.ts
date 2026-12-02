@@ -21,38 +21,37 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        // Azul-bebê da marca: tons claros (50–300) para fundos, seleção e destaques;
-        // 600+ só onde o texto pede contraste (branco sobre 600 = 5.3:1, AA).
+        // Azul da marca, da mesma família do mascote e do marinho do topo.
+        // 50–200 para fundos e seleção; 600+ onde o texto pede contraste
+        // (branco sobre 600 = 5.6:1, AA). 950 é o azul-marinho do topo.
         primary: {
-          50: '#f2f8fd',
-          100: '#e3f0fa',
-          200: '#c9e2f5',
-          300: '#a6cfee',
-          400: '#7db7e3',
-          500: '#5a9fd4',
-          600: '#326f9e',
-          700: '#2c5f88',
-          800: '#2a577d',
-          900: '#264a69',
-          950: '#1a3349',
+          50: '#f0f5fb',
+          100: '#e8eff7',
+          200: '#cfddee',
+          300: '#a9c4e2',
+          400: '#5da2e6',
+          500: '#3b82c8',
+          600: '#2f6ba8',
+          700: '#285b90',
+          800: '#224c78',
+          900: '#1c3d60',
+          950: '#14243a',
         },
-        // Cinzas azulados suaves, da mesma família do azul-bebê. O 400 e o 500
-        // ficaram um pouco mais escuros que o padrão do Tailwind para ícones e
-        // textos auxiliares lerem bem sobre o fundo azul-névoa.
+        // Cinzas neutros (sem puxar para o azul nem para o bege).
         slate: {
-          50: '#f5f8fb',
-          100: '#edf2f7',
-          200: '#dfe7ef',
-          300: '#c7d3df',
-          400: '#7a8a9c',
-          500: '#566578',
-          600: '#435266',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+          50: '#f7f8f9',
+          100: '#f1f2f4',
+          200: '#e6e8ec',
+          300: '#d3d7de',
+          400: '#949ca8',
+          500: '#5d6878',
+          600: '#4a5566',
+          700: '#3a4657',
+          800: '#26313f',
+          900: '#1b2533',
+          950: '#111821',
         },
-        white: '#fcfdff',
+        white: '#ffffff',
         canvas: token('canvas'),
         surface: {
           DEFAULT: token('surface'),
@@ -94,39 +93,39 @@ const config: Config = {
           'restricted-line': token('state-restricted-line'),
         },
         medical: {
-          bg: '#e9f0f7',
-          card: '#fcfdff',
-          border: '#dae3ed',
-          text: '#16202e',
-          muted: '#5a6676',
+          bg: '#f1f2f4',
+          card: '#ffffff',
+          border: '#e6e8ec',
+          text: '#1b2533',
+          muted: '#5d6878',
         },
       },
       fontFamily: {
         sans: ['var(--font-sans)', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        serif: ['var(--font-serif)', 'Georgia', 'serif'],
         mono: ['var(--font-mono)', 'ui-monospace', 'SFMono-Regular', 'Consolas', 'monospace'],
       },
       fontSize: {
         '2xs': ['0.6875rem', { lineHeight: '1rem' }],
       },
-      // Cantos contidos: o visual fica mais sóbrio e profissional.
+      // Cantos: controles de 10px, cartões de 16px.
       borderRadius: {
-        control: '0.375rem',
-        panel: '0.5rem',
-        xl: '0.625rem',
-        '2xl': '0.75rem',
+        control: '0.5rem',
+        panel: '0.75rem',
+        xl: '0.75rem',
+        '2xl': '1rem',
       },
-      // Sombras quentes em duas camadas: contorno nítido + difusão suave.
-      // sm/DEFAULT/md/lg substituem as do Tailwind para que telas antigas
-      // (que usam shadow-sm em cartões) ganhem o mesmo acabamento.
+      // Visual plano: cartões sem sombra. Só o que flutua (menus, diálogos)
+      // mantém sombra, para se destacar do conteúdo de baixo.
       boxShadow: {
-        sm: '0 1px 2px rgb(22 40 64 / 0.05), 0 1px 3px rgb(22 40 64 / 0.04)',
-        DEFAULT: '0 1px 2px rgb(22 40 64 / 0.06), 0 2px 6px -1px rgb(22 40 64 / 0.06)',
-        md: '0 2px 4px rgb(22 40 64 / 0.05), 0 6px 16px -4px rgb(22 40 64 / 0.10)',
-        lg: '0 4px 8px rgb(22 40 64 / 0.05), 0 12px 28px -6px rgb(22 40 64 / 0.12)',
-        panel: '0 1px 2px rgb(22 40 64 / 0.05), 0 2px 8px -2px rgb(22 40 64 / 0.06)',
-        raised: '0 2px 4px rgb(22 40 64 / 0.06), 0 8px 20px -6px rgb(22 40 64 / 0.12)',
-        button: '0 1px 1px rgb(22 40 64 / 0.06), inset 0 1px 0 rgb(255 255 255 / 0.10)',
-        overlay: '0 0 0 1px rgb(20 26 40 / 0.06), 0 16px 40px -8px rgb(20 26 40 / 0.22)',
+        sm: 'none',
+        DEFAULT: 'none',
+        md: '0 6px 16px -4px rgb(20 36 58 / 0.12)',
+        lg: '0 12px 28px -6px rgb(20 36 58 / 0.16)',
+        panel: 'none',
+        raised: '0 6px 16px -6px rgb(20 36 58 / 0.14)',
+        button: 'none',
+        overlay: '0 0 0 1px rgb(20 36 58 / 0.06), 0 16px 40px -8px rgb(20 36 58 / 0.24)',
       },
       animation: {
         'fade-in': 'fadeIn 0.15s ease-out',
