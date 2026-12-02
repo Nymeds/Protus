@@ -133,7 +133,7 @@ export function ScheduleSettingsForm() {
                             { shouldValidate: true }
                           )
                         }}
-                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
                       />
                     </label>
                   )
@@ -153,7 +153,7 @@ export function ScheduleSettingsForm() {
                 <input
                   type="checkbox"
                   {...register('workOnHolidays')}
-                  className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                  className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
                 />
               </label>
             </div>
@@ -173,7 +173,7 @@ export function ScheduleSettingsForm() {
                       <input
                         type="checkbox"
                         {...register(`shifts.${index}.enabled` as const)}
-                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                        className="w-4 h-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
                       />
                     </div>
 

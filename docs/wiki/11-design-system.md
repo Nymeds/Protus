@@ -2,8 +2,8 @@
 
 [← Voltar ao índice](README.md)
 
-Um só vocabulário visual para todas as telas: azul-petróleo como cor de marca, menu lateral
-escuro, superfícies claras e estados com significado fixo. Sem gradientes, brilhos ou ícones de
+Um só vocabulário visual para todas as telas: azul-bebê como cor de marca, menu lateral
+azul-marinho, superfícies claras levemente quentes e estados com significado fixo. Sem gradientes, brilhos ou ícones de
 "mágica": a ajuda da IA aparece como **origem e estado** do dado, não como decoração.
 
 ## Onde está
@@ -19,13 +19,28 @@ escuro, superfícies claras e estados com significado fixo. Sem gradientes, bril
 
 Os tokens são variáveis CSS em canais RGB, então aceitam opacidade (`bg-ink/40`).
 
+A escala `slate` do Tailwind foi redefinida como cinza levemente quente, e `white` como
+`#fffefb`, para que telas antigas acompanhem a paleta sem trocar classe por classe.
+Contraste conferido em WCAG AA: `ink-muted` tem pelo menos 4.8:1 em todas as superfícies e
+o texto branco sobre `primary-600` tem 5.3:1.
+
+Componentes de acabamento em `frontend/src/components/ui`:
+
+- **StatCard** — número em destaque com faixa de cor no topo e ícone em círculo (`IconChip`).
+- **SectionCard** — cartão de seção com cabeçalho tingido, ícone colorido e ação à direita.
+- **Panel `variant="card"`** — painéis da consulta como cartões flutuantes sobre o fundo
+  quente; só os campos ficam brancos.
+
+O prontuário da consulta e a prévia do editor de formulários usam o mesmo componente,
+`DynamicRecordForm`; mudanças visuais no prontuário valem para os dois.
+
 | Grupo | Classes | Uso |
 |-------|---------|-----|
 | Superfícies | `canvas`, `surface`, `surface-subtle`, `surface-sunken` | Fundo da área de trabalho, painéis, linhas alternadas, controles segmentados |
 | Linhas | `line`, `line-strong` | Divisórias e bordas de controles |
 | Texto | `ink`, `ink-secondary`, `ink-muted`, `ink-inverse` | Conteúdo, rótulos, metadados |
 | Menu | `sidebar`, `sidebar-raised`, `sidebar-ink`, `sidebar-muted` | Navegação lateral escura |
-| Marca | `primary-50…900` | Ações principais, item ativo, foco |
+| Marca | `primary-50…950` | Tons claros (50–300) em fundos, seleção e destaques; 600+ em botões, links e foco, onde o texto pede contraste AA |
 | Estados | `state-{info,warn,danger,ok,restricted}` + `-soft` + `-line` | Ver tabela abaixo |
 
 ### Significado dos estados

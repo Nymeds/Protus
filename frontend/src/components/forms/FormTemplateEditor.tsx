@@ -47,6 +47,7 @@ import {
   Rows3,
   Save,
   ScanSearch,
+  RefreshCw,
   ShieldAlert,
   ShieldCheck,
   Siren,
@@ -68,6 +69,7 @@ import { Button } from '@/components/ui/Button'
 import { ErrorState, LoadingState } from '@/components/ui/AsyncState'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { cn } from '@/components/shared/utils'
+import { DynamicRecordForm } from '@/components/consultation/dynamic/DynamicRecordForm'
 import {
   FORM_FIELD_ICON_OPTIONS,
   FormFieldIcon,
@@ -78,13 +80,13 @@ import {
   FORM_GRID_SIZE,
   FORM_LAYOUT_GAP,
   layoutsOverlap,
-  resolveDynamicCanvasLayout,
 } from '@/lib/form-layout'
 import { FormsApiError, formsApi } from '@/services/forms-api'
 import { LIMITS } from '@/lib/validation'
 import {
   FORM_SCHEMA_VERSION,
   type ClinicalDocumentFormat,
+  type ClinicalDocumentKind,
   type ClinicalFormDefinition,
   type ClinicalFormDocument,
   type ClinicalFormElement,
@@ -1206,6 +1208,12 @@ function FormInspector({
 
 type PreviewMode = 'mobile' | 'desktop'
 
+const PREVIEW_WIDTH: Record<PreviewMode, number> = { mobile: 390, desktop: CANVAS_WIDTH }
+
+/**
+ * Prévia do prontuário: renderiza o rascunho com o mesmo componente usado na
+ * consulta (`DynamicRecordForm`), em modo somente leitura e sem dados.
+ */
 function RecordPreview({
   definition,
   documentId,
@@ -1217,17 +1225,11 @@ function RecordPreview({
   tabId: string
   onClose: () => void
 }) {
-  const [mode, setMode] = useState<PreviewMode>('mobile')
-  const [previewDocumentId, setPreviewDocumentId] = useState(documentId)
-  const [previewTabId, setPreviewTabId] = useState(tabId)
-  const previewDocument = getDocument(definition, previewDocumentId) || definition.documents[0]
-  const previewTab = previewDocument?.tabs.find((item) => item.id === previewTabId) || previewDocument?.tabs[0]
+  const [mode, setMode] = useState<PreviewMode>('desktop')
+  const initialDocument = getDocument(definition, documentId) || definition.documents[0]
+  const [documentKind, setDocumentKind] = useState<ClinicalDocumentKind>(initialDocument?.kind || 'compartilhavel')
+  const [previewTabId, setPreviewTabId] = useState(initialDocument?.id === documentId ? tabId : '')
   const closeRef = useRef<HTMLButtonElement>(null)
-  const previewLayouts = previewTab ? resolveDynamicCanvasLayout(previewTab.elements) : {}
-  const previewCanvasHeight = Math.max(
-    CANVAS_MIN_HEIGHT,
-    ...Object.values(previewLayouts).map((layout) => layout.y + layout.height + 64)
-  )
 
   useEffect(() => {
     const previouslyFocused = globalThis.document.activeElement as HTMLElement | null
@@ -1245,34 +1247,33 @@ function RecordPreview({
     }
   }, [onClose])
 
-  if (!previewDocument || !previewTab) return null
   return (
-    <div className="fixed inset-0 z-[80] flex bg-slate-950/60 p-2 sm:p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[80] flex bg-ink/60 p-2 sm:p-4" onMouseDown={onClose}>
       <div
-        className="mx-auto flex h-full w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl"
+        className="mx-auto flex h-full w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl bg-surface-sunken shadow-overlay"
         role="dialog"
         aria-modal="true"
         aria-labelledby="record-preview-title"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <div className="flex flex-col gap-3 border-b border-slate-200 bg-white px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-b border-line bg-surface px-4 py-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <MonitorSmartphone className="h-4 w-4 shrink-0 text-primary-600" />
-              <h2 id="record-preview-title" className="truncate text-sm font-semibold text-slate-900">Prévia do prontuário</h2>
+              <MonitorSmartphone className="h-4 w-4 shrink-0 text-primary-600" aria-hidden="true" />
+              <h2 id="record-preview-title" className="truncate text-sm font-semibold text-ink">Prévia do prontuário</h2>
             </div>
-            <p className="mt-0.5 text-[11px] text-slate-500">Visualize o rascunho atual sem sair do editor.</p>
+            <p className="mt-0.5 text-xs text-ink-muted">Igual à consulta, em modo somente leitura. Nada é salvo aqui.</p>
           </div>
 
           <div className="flex items-center justify-between gap-2">
-            <div className="flex rounded-lg bg-slate-100 p-1" role="group" aria-label="Tamanho da prévia">
+            <div className="flex rounded-control bg-surface-sunken p-1" role="group" aria-label="Tamanho da prévia">
               <Button
                 size="sm"
                 variant={mode === 'mobile' ? 'primary' : 'ghost'}
                 aria-pressed={mode === 'mobile'}
                 onClick={() => setMode('mobile')}
               >
-                <Smartphone className="h-4 w-4" />Mobile
+                <Smartphone className="h-4 w-4" aria-hidden="true" />Celular
               </Button>
               <Button
                 size="sm"
@@ -1280,120 +1281,45 @@ function RecordPreview({
                 aria-pressed={mode === 'desktop'}
                 onClick={() => setMode('desktop')}
               >
-                <Monitor className="h-4 w-4" />Desktop
+                <Monitor className="h-4 w-4" aria-hidden="true" />Computador
               </Button>
             </div>
             <Button ref={closeRef} size="icon" variant="ghost" onClick={onClose} aria-label="Fechar prévia"><X className="h-4 w-4" /></Button>
           </div>
         </div>
 
-        <div className="border-b border-slate-200 bg-white px-4 py-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-lg bg-slate-100 p-1" role="tablist" aria-label="Documento da prévia">
-              {definition.documents.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={item.id === previewDocument.id}
-                  onClick={() => {
-                    setPreviewDocumentId(item.id)
-                    setPreviewTabId(item.tabs[0]?.id || '')
-                  }}
-                  className={cn(
-                    'flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium',
-                    item.id === previewDocument.id ? 'bg-white text-slate-950 shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                  )}
-                >
-                  <IconToken name={item.icon} className="h-3.5 w-3.5" />{item.label}
-                </button>
-              ))}
-            </div>
-            <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto" role="tablist" aria-label={`Abas de ${previewDocument.label}`}>
-              {previewDocument.tabs.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={item.id === previewTab.id}
-                  onClick={() => setPreviewTabId(item.id)}
-                  className={cn(
-                    'flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium',
-                    item.id === previewTab.id ? COLOR_ACCENT[item.color] : 'border-transparent text-slate-600 hover:bg-slate-100'
-                  )}
-                >
-                  <IconToken name={item.icon} className="h-3.5 w-3.5" />{item.label}
-                </button>
-              ))}
-            </div>
+        <div className="flex min-h-0 flex-1 justify-center overflow-auto p-3 sm:p-5">
+          <div
+            className="flex min-h-0 w-full flex-col overflow-hidden rounded-panel border border-line shadow-overlay"
+            style={{ maxWidth: PREVIEW_WIDTH[mode] }}
+            data-testid="record-preview-frame"
+          >
+            <DynamicRecordForm
+              documents={definition.documents}
+              documentKind={documentKind}
+              onDocumentKindChange={(kind) => {
+                setDocumentKind(kind)
+                setPreviewTabId('')
+              }}
+              activeTabId={previewTabId}
+              onTabChange={setPreviewTabId}
+              values={EMPTY_PREVIEW_VALUES}
+              disabled
+              headerActions={(
+                <Button size="sm" disabled title="Disponível durante a consulta">
+                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                  Atualizar com IA
+                </Button>
+              )}
+            />
           </div>
-        </div>
-
-        <div className="flex-1 overflow-auto p-3 sm:p-5">
-          {mode === 'mobile' ? (
-            <div className="mx-auto min-h-full max-w-[390px] overflow-hidden rounded-[30px] border-[8px] border-slate-800 bg-white shadow-xl">
-              <div className="h-5 bg-slate-800" />
-              <div className="p-4">
-                <div className={cn('mb-4 rounded-xl border-l-4 p-3', COLOR_ACCENT[previewDocument.color])}>
-                  <div className="flex items-center gap-2"><IconToken name={previewDocument.icon} className="h-4 w-4" /><p className="text-sm font-semibold">{previewDocument.label}</p></div>
-                  <p className="mt-1 text-xs text-slate-500">{previewTab.label}</p>
-                </div>
-                <div className="space-y-4">
-                  {[...previewTab.elements]
-                    .sort((a, b) => a.layout.mobileOrder - b.layout.mobileOrder)
-                    .map((field) => (
-                      <div key={field.id} className={cn(field.type !== 'titulo' && field.type !== 'divisor' && 'rounded-lg border border-slate-200 bg-slate-50 p-3')}>
-                        <FieldPreview field={field} compact />
-                      </div>
-                    ))}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="mx-auto overflow-hidden rounded-xl bg-white shadow-xl" style={{ width: CANVAS_WIDTH }}>
-              <div className="flex items-center justify-between gap-4 border-b border-slate-200 px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className={cn('flex h-10 w-10 items-center justify-center rounded-xl border', COLOR_ACCENT[previewDocument.color])}>
-                    <IconToken name={previewDocument.icon} className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-slate-950">{previewDocument.label}</p>
-                    <p className="text-xs text-slate-500">{previewTab.label}</p>
-                  </div>
-                </div>
-                <span className="text-xs text-slate-400">Prévia desktop · 1200 px</span>
-              </div>
-              <div className="relative bg-white" style={{ width: CANVAS_WIDTH, height: previewCanvasHeight }}>
-                {previewTab.elements.map((field) => {
-                  const layout = previewLayouts[field.id]
-                  if (!layout) return null
-                  return (
-                    <div
-                      key={field.id}
-                      className={cn(
-                        'absolute overflow-hidden rounded-xl p-3 shadow-sm',
-                        field.type !== 'titulo' && field.type !== 'divisor' && 'border border-slate-200 bg-white'
-                      )}
-                      style={{
-                        left: layout.x,
-                        top: layout.y,
-                        width: layout.width,
-                        height: layout.height,
-                        zIndex: layout.zIndex,
-                      }}
-                    >
-                      <FieldPreview field={field} />
-                    </div>
-                  )
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </div>
   )
 }
+
+const EMPTY_PREVIEW_VALUES: Record<string, unknown> = {}
 
 export function FormTemplateEditor() {
   const params = useParams<{ id: string }>()
@@ -1739,7 +1665,7 @@ export function FormTemplateEditor() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#f6f8fb]">
+    <div className="min-h-dvh bg-canvas">
       {previewOpen ? (
         <RecordPreview
           definition={definition}

@@ -74,7 +74,7 @@ export function Mascote({
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true, focusable: false })}
     >
       <g className={styles.corpo}>
-        <rect className={styles.losango} x="14" y="14" width="36" height="36" rx="9" transform="rotate(45 32 32)" />
+        <rect className={cn(styles.losango, 'fill-primary-600')} x="14" y="14" width="36" height="36" rx="9" transform="rotate(45 32 32)" />
         <path className={styles.brilho} d="M19.5 25.5 L26 19" />
 
         <g className={styles.oculos}>
@@ -104,14 +104,14 @@ export function Mascote({
       </g>
 
       {estado === 'ouvindo' ? (
-        <g className={styles.ondas}>
+        <g className={cn(styles.ondas, 'stroke-primary-400')}>
           <path className={styles.onda1} d="M57 27 Q60 32 57 37" />
           <path className={styles.onda2} d="M61 23.5 Q65.5 32 61 40.5" />
         </g>
       ) : null}
 
       {estado === 'pensando' ? (
-        <g className={styles.pontos}>
+        <g className={cn(styles.pontos, 'fill-primary-400')}>
           <circle className={styles.ponto1} cx="47" cy="5" r="2.1" />
           <circle className={styles.ponto2} cx="54" cy="5" r="2.1" />
           <circle className={styles.ponto3} cx="61" cy="5" r="2.1" />

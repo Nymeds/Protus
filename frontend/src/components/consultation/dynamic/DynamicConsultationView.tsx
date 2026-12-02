@@ -15,7 +15,8 @@ import {
   History,
   Keyboard,
   Loader2,
-  LockKeyhole,
+  Maximize2,
+  Minimize2,
   Play,
   RefreshCw,
   Save,
@@ -25,6 +26,7 @@ import type { Consultation } from '@/types'
 import type {
   ClinicalDocumentFormat,
   ClinicalDocumentKind,
+  ClinicalFormTab,
   DynamicConsentType,
   DynamicFormVersionPreview,
   DynamicGeneratedContent,
@@ -54,14 +56,16 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { REVIEW_SHORTCUTS, useReviewShortcuts, type ReviewShortcut } from '@/hooks/useReviewShortcuts'
 import { Badge, CountBadge } from '@/components/ui/Badge'
 import { Kbd } from '@/components/ui/Kbd'
-import { Panel, PanelBody } from '@/components/ui/Panel'
+import { Panel } from '@/components/ui/Panel'
 import { RecordingBar } from '@/components/consultation/RecordingBar'
 import { Mascote } from '@/components/ui/Mascote'
+import { Avatar } from '@/components/ui/Avatar'
 import {
   ConsultationStartDialog,
   type ActiveConsultationStartConflict,
 } from './ConsultationStartDialog'
-import { DynamicTabRenderer, dynamicFieldInputId } from './DynamicFieldRenderer'
+import { dynamicFieldInputId } from './DynamicFieldRenderer'
+import { DynamicRecordForm } from './DynamicRecordForm'
 import {
   DynamicPreparationPanel,
   getDynamicRecordingBlockers,
@@ -239,7 +243,7 @@ function DynamicVersionDialog({
   }, [])
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/45 p-4">
+    <div className="fixed inset-0 z-[90] flex animate-fade-in items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]">
       <div
         role="dialog"
         aria-modal="true"
@@ -296,7 +300,7 @@ function DynamicVersionDialog({
             type="checkbox"
             checked={suppressWarning}
             onChange={(event) => setSuppressWarning(event.target.checked)}
-            className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+            className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
           />
           Não perguntar novamente em futuras trocas. A alteração continuará sendo auditada.
         </label>
@@ -336,6 +340,9 @@ export function DynamicConsultationView({ consultation }: Props) {
   const formScrollRef = useRef<HTMLDivElement>(null)
   const isWide = useMediaQuery('(min-width: 1280px)')
   const isMedium = useMediaQuery('(min-width: 768px)')
+  const [recordMaximized, setRecordMaximized] = usePersistentState('pep-ui:record-maximized:v1', false)
+  /** Prontuário maximizado: esconde transcrição e painel lateral (só a partir do tablet). */
+  const maximized = isMedium && recordMaximized
   const [working, setWorking] = useState<string | null>(null)
   const [lastError, setLastError] = useState<string | null>(null)
   const [adendumReason, setAdendumReason] = useState('')
@@ -530,6 +537,7 @@ export function DynamicConsultationView({ consultation }: Props) {
   const openAssistantSection = (section: SidePanelTab) => {
     setSideTab(section)
     setMobileView('painel')
+    setRecordMaximized(false)
   }
 
   const activeDocument = runtime?.definition.documents.find((document) => document.kind === documentKind)
@@ -1258,11 +1266,12 @@ export function DynamicConsultationView({ consultation }: Props) {
     />
   ) : null
 
-  const transcriptPanel = (className?: string) => (
+  const transcriptPanel = (className?: string, variant?: 'card') => (
     <TranscriptPanel
+      variant={variant}
       runtime={runtime}
       liveText={pendingTranscript}
-      recordingControl={isWide ? recordingBar : null}
+      recordingControl={isWide && !maximized ? recordingBar : null}
       highlightedEvidence={selectedReview?.evidence || []}
       highlightLabel={selectedReview && selectedReview.evidence.length ? selectedReview.title : null}
       onOpenHistory={() => setConversationHistoryOpen(true)}
@@ -1344,8 +1353,8 @@ export function DynamicConsultationView({ consultation }: Props) {
   }
 
   const sidePanel = (
-    <Panel aria-label="Painel clínico" className={cn(isMedium ? 'w-[340px] shrink-0 border-l border-line xl:w-[372px]' : 'flex-1')}>
-      <div className="flex h-11 shrink-0 items-stretch overflow-x-auto border-b border-line px-1.5 scrollbar-thin" role="tablist" aria-label="Ferramentas da consulta">
+    <Panel variant="card" aria-label="Painel clínico" className={cn(isMedium ? 'w-[340px] shrink-0 xl:w-[372px]' : 'flex-1')}>
+      <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-line bg-surface-subtle px-2 py-1.5 scrollbar-thin" role="tablist" aria-label="Ferramentas da consulta">
         {visibleSideTabs.map((tab) => {
           const active = effectiveSideTab === tab.id
           return (
@@ -1357,15 +1366,16 @@ export function DynamicConsultationView({ consultation }: Props) {
               title={tab.title}
               onClick={() => setSideTab(tab.id)}
               className={cn(
-                'relative inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2 text-xs font-medium transition-colors',
-                active ? 'text-ink' : 'text-ink-muted hover:text-ink-secondary'
+                'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                active
+                  ? 'border-primary-200 bg-primary-50 text-primary-800 shadow-sm'
+                  : 'border-transparent text-ink-muted hover:bg-surface hover:text-ink-secondary'
               )}
             >
               {tab.label}
               {tab.id === 'revisao' && reviewQueue.length ? (
                 <CountBadge value={reviewQueue.length} tone={blockingReviewCount ? 'warn' : 'info'} aria-hidden="true" />
               ) : null}
-              {active ? <span className="absolute inset-x-1 bottom-0 h-0.5 rounded-full bg-primary-600" aria-hidden="true" /> : null}
             </button>
           )
         })}
@@ -1383,140 +1393,93 @@ export function DynamicConsultationView({ consultation }: Props) {
     </Panel>
   )
 
-  const formPanel = (
-    <Panel aria-label="Formulário" className="flex-1 bg-canvas">
-      <div className="shrink-0 border-b border-line bg-surface">
-        <div className="flex min-h-11 items-center gap-2 px-3">
-          <div className="inline-flex rounded-control border border-line bg-surface-sunken p-0.5" role="tablist" aria-label="Documento clínico">
-            {(['compartilhavel', 'restrito'] as const).map((kind) => (
-              <button
-                key={kind}
-                type="button"
-                role="tab"
-                aria-selected={documentKind === kind}
-                aria-label={kind === 'restrito' ? 'Registro restrito' : 'Prontuário'}
-                onClick={() => setDocumentKind(kind)}
-                className={cn(
-                  'inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-[5px] px-2.5 text-xs font-medium transition-colors',
-                  documentKind === kind
-                    ? cn('bg-surface shadow-panel', kind === 'restrito' ? 'text-state-restricted' : 'text-ink')
-                    : 'text-ink-muted hover:text-ink-secondary'
-                )}
-              >
-                {kind === 'restrito'
-                  ? <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
-                  : <FileText className="h-3.5 w-3.5" aria-hidden="true" />}
-                {kind === 'restrito'
-                  ? <><span className="sm:hidden">Restrito</span><span className="hidden sm:inline">Registro restrito</span></>
-                  : 'Prontuário'}
-              </button>
-            ))}
-          </div>
-          <div className="ml-auto flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={() => void handleInterpret()}
-              disabled={!canGenerateWithAi || working === 'interpret'}
-              title={aiBlockedReason || 'Reler a conversa inteira e atualizar as sugestões do formulário'}
-            >
-              {working === 'interpret'
-                ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
-              Atualizar com IA
-            </Button>
-          </div>
-        </div>
-        <nav className="flex gap-0.5 overflow-x-auto px-2 scrollbar-hide" aria-label="Abas do prontuário">
-          {activeDocument?.tabs.map((tab) => {
-            const requiredMissing = tab.elements.filter(
-              (field) => field.required && isEmptyFieldValue(dynamic.values[documentKind][field.id])
-            ).length
-            const pendingInTab = reviewQueue.filter(
-              (item) => item.location?.documentKind === documentKind && item.location.tab.id === tab.id
-            ).length
-            const active = activeTab?.id === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTabId(tab.id)}
-                aria-current={active ? 'page' : undefined}
-                title={requiredMissing ? `${requiredMissing} obrigatório(s) sem valor` : undefined}
-                className={cn(
-                  'relative inline-flex h-9 shrink-0 items-center gap-1.5 px-2.5 text-[13px] transition-colors',
-                  active ? 'font-medium text-ink' : 'text-ink-muted hover:text-ink-secondary'
-                )}
-              >
-                {tab.label}
-                {pendingInTab ? (
-                  <CountBadge value={pendingInTab} tone="info" title={`${pendingInTab} para revisar`} />
-                ) : requiredMissing ? (
-                  <CountBadge value={requiredMissing} tone="warn" title={`${requiredMissing} obrigatório(s) pendente(s)`} />
-                ) : null}
-                {active ? <span className="absolute inset-x-1.5 bottom-0 h-0.5 rounded-full bg-primary-600" aria-hidden="true" /> : null}
-              </button>
-            )
-          })}
-        </nav>
-      </div>
+  const countRequiredMissing = (tab: ClinicalFormTab) => tab.elements.filter(
+    (field) => field.required && isEmptyFieldValue(dynamic.values[documentKind][field.id])
+  ).length
 
-      <PanelBody ref={formScrollRef} className="px-3 pb-16 pt-3 sm:px-5 lg:pt-4">
-        <div className="mx-auto w-full max-w-[1100px]">
-          {documentKind === 'restrito' ? (
-            <div className="mb-3 flex items-start gap-2 rounded-panel border border-state-restricted-line bg-state-restricted-soft px-3 py-2">
-              <LockKeyhole className="mt-0.5 h-3.5 w-3.5 shrink-0 text-state-restricted" aria-hidden="true" />
-              <p className="text-xs text-state-restricted">
-                <span className="font-semibold">Registro clínico restrito.</span>{' '}
-                <span>Conteúdo privativo do profissional, separado do prontuário compartilhável e de sua exportação.</span>
-              </p>
-            </div>
-          ) : null}
-          {activeTab ? (
-            <section className="rounded-panel border border-line bg-surface px-4 py-3 shadow-panel sm:px-5">
-              <DynamicTabRenderer
-                tab={activeTab}
-                documentKind={documentKind}
-                values={dynamic.values[documentKind]}
-                metadata={runtimeDocument?.values || {}}
-                quarantineByField={quarantineByField}
-                selectedFieldId={selectedLocation?.documentKind === documentKind ? selectedLocation.field.id : null}
-                disabled={fieldEditingDisabled}
-                onChange={(fieldId, value) => dynamic.updateField(documentKind, fieldId, value, {
-                  reason: isFinished ? adendumReason.trim() : undefined,
-                })}
-                actions={{
-                  onSelectField: (fieldId) => {
-                    const key = fieldReviewKey(fieldId)
-                    if (key && key !== selectedReviewKey) selectReviewItem(key)
-                  },
-                  onShowOrigin: (fieldId) => {
-                    const key = fieldReviewKey(fieldId)
-                    if (key) selectReviewItem(key)
-                    if (!isWide) openAssistantSection('transcricao')
-                  },
-                  onAcceptField: (fieldId) => {
-                    const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
-                    if (item) acceptReviewItem(item)
-                  },
-                  onRejectField: (fieldId) => {
-                    const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
-                    if (item) rejectReviewItem(item)
-                  },
-                  onOpenQuarantine: (key) => {
-                    selectReviewItem(key)
-                    openAssistantSection('revisao')
-                  },
-                }}
-              />
-            </section>
-          ) : (
-            <div className="rounded-panel border border-dashed border-line-strong bg-surface p-8 text-center text-sm text-ink-muted">
-              Nenhuma aba foi cadastrada neste documento.
-            </div>
-          )}
-        </div>
-      </PanelBody>
-    </Panel>
+  const formPanel = (
+    <DynamicRecordForm
+      ref={formScrollRef}
+      documents={runtime?.definition.documents || []}
+      documentKind={documentKind}
+      onDocumentKindChange={setDocumentKind}
+      activeTabId={activeTab?.id || ''}
+      onTabChange={setActiveTabId}
+      values={dynamic.values[documentKind]}
+      metadata={runtimeDocument?.values || {}}
+      quarantineByField={quarantineByField}
+      selectedFieldId={selectedLocation?.documentKind === documentKind ? selectedLocation.field.id : null}
+      disabled={fieldEditingDisabled}
+      onFieldChange={(fieldId, value) => dynamic.updateField(documentKind, fieldId, value, {
+        reason: isFinished ? adendumReason.trim() : undefined,
+      })}
+      headerActions={(
+        <>
+        {isMedium ? (
+          <Button
+            size="sm"
+            variant={maximized ? 'primary' : 'secondary'}
+            onClick={() => setRecordMaximized((value) => !value)}
+            aria-pressed={maximized}
+            title={maximized ? 'Mostrar de novo a transcrição e o painel clínico' : 'Esconder a transcrição e o painel clínico para focar no prontuário'}
+          >
+            {maximized
+              ? <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+              : <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />}
+            {maximized ? 'Restaurar painéis' : 'Maximizar'}
+          </Button>
+        ) : null}
+        <Button
+          size="sm"
+          onClick={() => void handleInterpret()}
+          disabled={!canGenerateWithAi || working === 'interpret'}
+          title={aiBlockedReason || 'Reler a conversa inteira e atualizar as sugestões do formulário'}
+        >
+          {working === 'interpret'
+            ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+            : <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />}
+          Atualizar com IA
+        </Button>
+        </>
+      )}
+      tabTitle={(tab) => {
+        const requiredMissing = countRequiredMissing(tab)
+        return requiredMissing ? `${requiredMissing} obrigatório(s) sem valor` : undefined
+      }}
+      renderTabBadge={(tab) => {
+        const pendingInTab = reviewQueue.filter(
+          (item) => item.location?.documentKind === documentKind && item.location.tab.id === tab.id
+        ).length
+        if (pendingInTab) return <CountBadge value={pendingInTab} tone="info" title={`${pendingInTab} para revisar`} />
+        const requiredMissing = countRequiredMissing(tab)
+        return requiredMissing
+          ? <CountBadge value={requiredMissing} tone="warn" title={`${requiredMissing} obrigatório(s) pendente(s)`} />
+          : null
+      }}
+      actions={{
+        onSelectField: (fieldId) => {
+          const key = fieldReviewKey(fieldId)
+          if (key && key !== selectedReviewKey) selectReviewItem(key)
+        },
+        onShowOrigin: (fieldId) => {
+          const key = fieldReviewKey(fieldId)
+          if (key) selectReviewItem(key)
+          if (!isWide) openAssistantSection('transcricao')
+        },
+        onAcceptField: (fieldId) => {
+          const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
+          if (item) acceptReviewItem(item)
+        },
+        onRejectField: (fieldId) => {
+          const item = reviewQueue.find((entry) => entry.key === `f:${documentKind}:${fieldId}`)
+          if (item) rejectReviewItem(item)
+        },
+        onOpenQuarantine: (key) => {
+          selectReviewItem(key)
+          openAssistantSection('revisao')
+        },
+      }}
+    />
   )
 
   return (
@@ -1565,7 +1528,7 @@ export function DynamicConsultationView({ consultation }: Props) {
 
       {shortcutsOpen ? <ShortcutsDialog onClose={() => setShortcutsOpen(false)} /> : null}
 
-      <header className="z-20 flex min-h-14 shrink-0 items-center gap-2 border-b border-line bg-surface px-2 py-2 sm:gap-3 sm:px-3">
+      <header className="relative z-20 flex min-h-16 shrink-0 items-center gap-2 border-b border-primary-800 bg-primary-700 px-2 py-2 text-white shadow-[0_2px_8px_-4px_rgb(22_40_64/0.4)] sm:gap-3 sm:px-4">
         <Link
           href={currentConsultation.patient ? `/patients/${currentConsultation.patient.id}` : '/patients'}
           onClick={(event) => {
@@ -1581,15 +1544,17 @@ export function DynamicConsultationView({ consultation }: Props) {
               router.push(target)
             })().catch((error) => reportError('Não foi possível sair com segurança', error))
           }}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-muted hover:bg-surface-sunken hover:text-ink"
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white hover:bg-white/20"
           aria-label="Voltar ao paciente"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
 
-        <div className="min-w-0 flex-1">
+        <Avatar name={currentConsultation.patient?.name || 'Paciente'} className="relative hidden border-white/30 sm:flex" />
+
+        <div className="relative min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h1 className="truncate text-[15px] font-semibold text-ink">
+            <h1 className="truncate text-base font-semibold text-white">
               {currentConsultation.patient?.name || 'Paciente'}
             </h1>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -1600,50 +1565,51 @@ export function DynamicConsultationView({ consultation }: Props) {
               </Badge>
             ) : null}
           </div>
-          <p className="truncate text-2xs text-ink-muted">
+          <p className="truncate text-2xs text-primary-100">
             {runtime.template.name} · versão {runtime.template.version}
           </p>
         </div>
 
-        <span className="hidden items-center gap-1 whitespace-nowrap text-2xs text-ink-muted md:inline-flex" role="status" aria-live="polite">
+        <span className="relative hidden items-center gap-1 whitespace-nowrap rounded-full border border-white/20 bg-white/10 px-2.5 py-1 text-2xs font-medium text-white md:inline-flex" role="status" aria-live="polite">
           {dynamic.saveState === 'error' ? (
-            <><CloudOff className="h-3.5 w-3.5 text-state-danger" aria-hidden="true" /> Não salvo</>
+            <><CloudOff className="h-3.5 w-3.5 text-red-200" aria-hidden="true" /> Não salvo</>
           ) : dynamic.saveState === 'saving' ? (
             <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Salvando</>
           ) : dynamic.hasPendingChanges ? (
             <><Save className="h-3.5 w-3.5" aria-hidden="true" /> Alterações pendentes</>
           ) : dynamic.lastSavedAt ? (
-            <><CheckCircle2 className="h-3.5 w-3.5 text-state-ok" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
+            <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" aria-hidden="true" /> Salvo às {dynamic.lastSavedAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</>
           ) : (
-            <><CheckCircle2 className="h-3.5 w-3.5 text-state-ok" aria-hidden="true" /> Salvamento automático</>
+            <><CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" aria-hidden="true" /> Salvamento automático</>
           )}
         </span>
 
-        <div className="flex shrink-0 items-center gap-0.5">
-          <Button size="icon-sm" variant="ghost" onClick={() => void dynamic.flushPending()} title="Salvar alterações agora" aria-label="Salvar alterações agora">
+        <div className="relative flex shrink-0 items-center gap-0.5 rounded-xl border border-white/15 bg-white/10 p-0.5">
+          <Button size="icon-sm" variant="onDark" onClick={() => void dynamic.flushPending()} title="Salvar alterações agora" aria-label="Salvar alterações agora">
             <Save className="h-4 w-4" />
           </Button>
           {!isWide ? (
-            <Button size="sm" variant="ghost" onClick={() => setConversationHistoryOpen(true)} aria-label="Abrir histórico da conversa">
+            <Button size="sm" variant="onDark" onClick={() => setConversationHistoryOpen(true)} aria-label="Abrir histórico da conversa">
               <History className="h-4 w-4" aria-hidden="true" />
               <span className="hidden lg:inline">Histórico</span>
             </Button>
           ) : null}
-          <Button size="icon-sm" variant="ghost" className="hidden sm:inline-flex" onClick={() => void handleExport('compartilhavel')} title="Exportar prontuário compartilhável" aria-label="Exportar prontuário compartilhável">
+          <Button size="icon-sm" variant="onDark" className="hidden sm:inline-flex" onClick={() => void handleExport('compartilhavel')} title="Exportar prontuário compartilhável" aria-label="Exportar prontuário compartilhável">
             <FileText className="h-4 w-4" />
           </Button>
-          <Button size="icon-sm" variant="ghost" className="hidden sm:inline-flex" onClick={() => void handleExport('restrito')} title="Exportar registro restrito separadamente" aria-label="Exportar registro restrito separadamente">
+          <Button size="icon-sm" variant="onDark" className="hidden sm:inline-flex" onClick={() => void handleExport('restrito')} title="Exportar registro restrito separadamente" aria-label="Exportar registro restrito separadamente">
             <FileLock2 className="h-4 w-4" />
           </Button>
-          <Button size="icon-sm" variant="ghost" className="hidden md:inline-flex" onClick={() => setShortcutsOpen(true)} title="Atalhos de teclado (?)" aria-label="Atalhos de teclado">
+          <Button size="icon-sm" variant="onDark" className="hidden md:inline-flex" onClick={() => setShortcutsOpen(true)} title="Atalhos de teclado (?)" aria-label="Atalhos de teclado">
             <Keyboard className="h-4 w-4" />
           </Button>
         </div>
 
         {isWaiting ? (
           <Button
-            variant="primary"
+            variant="inverse"
             size="sm"
+            className="relative"
             onClick={() => {
               setStartConflict(null)
               setStartDialogOpen(true)
@@ -1657,6 +1623,7 @@ export function DynamicConsultationView({ consultation }: Props) {
           <Button
             size="sm"
             variant="danger"
+            className="relative ring-1 ring-white/30"
             onClick={() => void handleOpenFinalization()}
             disabled={working != null || recordingState === 'processing'}
             title={recordingState === 'processing' ? 'Aguarde o processamento do áudio' : 'Preparar evolução e finalizar atendimento'}
@@ -1667,14 +1634,14 @@ export function DynamicConsultationView({ consultation }: Props) {
             <span className="sm:hidden">Finalizar</span>
           </Button>
         ) : isFinished ? (
-          <Badge tone="ok" className="h-8 px-2.5 text-xs">
+          <Badge tone="ok" className="relative h-8 px-2.5 text-xs">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" /> Finalizada
           </Badge>
         ) : null}
       </header>
 
       {runtime.template.newVersionAvailable && runtime.canChangeForm ? (
-        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-state-info-line bg-state-info-soft px-3 py-1.5">
+        <div className="mx-3 mt-3 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-l-4 border-state-info-line border-l-state-info bg-state-info-soft px-3 py-2 shadow-sm">
           <p className="text-xs text-state-info">
             Nova versão {runtime.template.latestVersion} do formulário disponível. Esta consulta segue na versão {runtime.template.version} até você trocar.
           </p>
@@ -1686,14 +1653,14 @@ export function DynamicConsultationView({ consultation }: Props) {
       ) : null}
 
       {isWaiting ? (
-        <div className="flex shrink-0 items-center gap-2 border-b border-state-warn-line bg-state-warn-soft px-3 py-1.5 text-xs text-state-warn">
+        <div className="mx-3 mt-3 flex shrink-0 items-center gap-2 rounded-xl border border-l-4 border-state-warn-line border-l-amber-400 bg-state-warn-soft px-3 py-2 text-xs text-state-warn shadow-sm">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           A consulta pode ser preparada agora. Inicie o atendimento para gravar, gerar evolução ou finalizar.
         </div>
       ) : null}
 
       {isFinished ? (
-        <div className="flex shrink-0 flex-col gap-2 border-b border-state-restricted-line bg-state-restricted-soft px-3 py-2 sm:flex-row sm:items-center">
+        <div className="mx-3 mt-3 flex shrink-0 flex-col gap-2 rounded-xl border border-l-4 border-state-restricted-line border-l-state-restricted bg-state-restricted-soft px-3 py-2 shadow-sm sm:flex-row sm:items-center">
           <p className="min-w-0 flex-1 text-xs text-state-restricted">
             <span className="font-semibold">Consulta finalizada: alterações viram adendos.</span> Informe o motivo antes de editar qualquer campo.
           </p>
@@ -1709,16 +1676,18 @@ export function DynamicConsultationView({ consultation }: Props) {
       ) : null}
 
       {lastError || dynamic.saveError ? (
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-state-danger-line bg-state-danger-soft px-3 py-1.5" role="alert">
+        <div className="mx-3 mt-3 flex shrink-0 items-center justify-between gap-3 rounded-xl border border-l-4 border-state-danger-line border-l-state-danger bg-state-danger-soft px-3 py-2 shadow-sm" role="alert">
           <p className="text-xs text-state-danger">{dynamic.saveError || lastError}</p>
           {dynamic.saveError ? <Button size="xs" onClick={() => void dynamic.retryPending()}>Tentar salvar</Button> : null}
         </div>
       ) : null}
 
-      {!isWide && recordingBar ? <div className="shrink-0 border-b border-line">{recordingBar}</div> : null}
+      {(!isWide || maximized) && recordingBar ? (
+        <div className="mx-3 mt-3 shrink-0 overflow-hidden rounded-xl border border-line shadow-panel">{recordingBar}</div>
+      ) : null}
 
       {!isMedium ? (
-        <div className="flex shrink-0 gap-1 border-b border-line bg-surface p-1" role="tablist" aria-label="Área da consulta">
+        <div className="mx-3 mt-3 flex shrink-0 gap-1 rounded-xl border border-line bg-surface p-1 shadow-sm" role="tablist" aria-label="Área da consulta">
           {([
             { id: 'formulario', label: 'Formulário' },
             { id: 'painel', label: 'Painel clínico' },
@@ -1730,8 +1699,8 @@ export function DynamicConsultationView({ consultation }: Props) {
               aria-selected={mobileView === view.id}
               onClick={() => setMobileView(view.id)}
               className={cn(
-                'inline-flex h-8 flex-1 items-center justify-center gap-1.5 rounded-control text-xs font-medium',
-                mobileView === view.id ? 'bg-surface-sunken text-ink' : 'text-ink-muted'
+                'inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg text-xs font-medium',
+                mobileView === view.id ? 'bg-primary-50 text-primary-800 ring-1 ring-primary-200' : 'text-ink-muted'
               )}
             >
               {view.label}
@@ -1741,10 +1710,10 @@ export function DynamicConsultationView({ consultation }: Props) {
         </div>
       ) : null}
 
-      <div className="flex min-h-0 flex-1">
-        {isWide ? transcriptPanel('w-[300px] shrink-0 border-r border-line 2xl:w-[340px]') : null}
+      <div className="flex min-h-0 flex-1 gap-3 p-3">
+        {isWide && !maximized ? transcriptPanel('w-[300px] shrink-0 2xl:w-[340px]', 'card') : null}
         {isMedium || mobileView === 'formulario' ? formPanel : null}
-        {isMedium || mobileView === 'painel' ? sidePanel : null}
+        {(isMedium ? !maximized : mobileView === 'painel') ? sidePanel : null}
       </div>
     </div>
   )

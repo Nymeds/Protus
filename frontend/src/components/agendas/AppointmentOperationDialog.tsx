@@ -68,7 +68,7 @@ export function AppointmentOperationDialog({
   const valid = reason.trim().length >= LIMITS.reason.min && reason.length <= LIMITS.reason.max && (operation !== 'reschedule' || Boolean(scheduledAt))
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[70] flex animate-fade-in items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         className="w-full max-w-md rounded-lg border border-slate-200 bg-white shadow-xl"
         role="dialog"

@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
-import { History } from 'lucide-react'
+import { History, Mic } from 'lucide-react'
 import type { DynamicConsultationRuntime, DynamicEvidence } from '@/types/forms'
 import { cn } from '@/components/shared/utils'
 import { Button } from '@/components/ui/Button'
@@ -144,6 +144,7 @@ export function TranscriptPanel({
   highlightLabel,
   onOpenHistory,
   className,
+  variant,
 }: {
   runtime: DynamicConsultationRuntime
   /** Texto ainda não consolidado (fala em curso). */
@@ -154,6 +155,7 @@ export function TranscriptPanel({
   highlightLabel?: string | null
   onOpenHistory: () => void
   className?: string
+  variant?: 'card'
 }) {
   const entries = useMemo(() => buildTranscriptEntries(runtime), [runtime])
   const bodyRef = useRef<HTMLDivElement>(null)
@@ -195,7 +197,7 @@ export function TranscriptPanel({
   const live = liveText?.trim()
 
   return (
-    <Panel aria-labelledby="painel-transcricao-titulo" className={className}>
+    <Panel variant={variant} aria-labelledby="painel-transcricao-titulo" className={className}>
       <PanelHeader
         title="Transcrição"
         titleId="painel-transcricao-titulo"
@@ -270,6 +272,7 @@ export function TranscriptPanel({
             </ol>
           ) : (
             <PanelEmpty
+              icon={Mic}
               title="Nenhuma fala registrada"
               description="Com os consentimentos registrados, inicie a gravação. As falas aparecem aqui e alimentam o formulário."
             />

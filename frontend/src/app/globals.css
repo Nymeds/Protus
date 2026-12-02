@@ -8,27 +8,31 @@
  */
 @layer base {
   :root {
-    /* Superfícies */
-    --canvas: 243 245 247;
-    --surface: 255 255 255;
-    --surface-subtle: 248 250 251;
-    --surface-sunken: 237 241 244;
+    /* Superfícies: fundo azul-névoa (harmoniza com o azul-bebê da marca) e
+       cartões quase brancos; as áreas grandes nunca são branco puro.
+       Contraste conferido (WCAG AA): ink-muted ≥ 4.7:1 em todas as superfícies. */
+    --canvas: 233 240 247;
+    --surface: 252 253 255;
+    --surface-subtle: 246 249 252;
+    --surface-sunken: 224 233 242;
+    /* Fundo dos painéis em cartão: entre a tela e os campos brancos. */
+    --surface-tint: 241 246 251;
 
     /* Linhas */
-    --line: 223 228 233;
-    --line-strong: 199 207 214;
+    --line: 218 227 237;
+    --line-strong: 194 207 221;
 
     /* Texto */
-    --ink: 22 34 41;
-    --ink-secondary: 66 81 91;
-    --ink-muted: 107 122 132;
+    --ink: 22 32 46;
+    --ink-secondary: 64 76 92;
+    --ink-muted: 90 102 118;
     --ink-inverse: 255 255 255;
 
-    /* Menu lateral escuro (azul-petróleo quase preto) */
-    --sidebar: 15 29 35;
-    --sidebar-raised: 27 45 53;
-    --sidebar-ink: 226 234 237;
-    --sidebar-muted: 134 154 163;
+    /* Menu lateral escuro (azul-marinho do painel da tela de entrada) */
+    --sidebar: 15 26 43;
+    --sidebar-raised: 28 42 64;
+    --sidebar-ink: 230 236 244;
+    --sidebar-muted: 150 165 186;
 
     /* Estados. info = sugestão a revisar; warn = revisão obrigatória/hipótese;
        danger = quarentena/risco; ok = confirmado; restricted = registro restrito. */
@@ -55,28 +59,95 @@
 
   body {
     @apply bg-canvas text-ink antialiased;
+    font-feature-settings: 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.01em;
+  }
+
+  /* Caixas de seleção e rádios desenhados (sem o visual nativo). */
+  input[type='checkbox'],
+  input[type='radio'] {
+    @apply h-[18px] w-[18px] cursor-pointer border-line-strong bg-surface text-primary-600 shadow-[inset_0_1px_2px_rgb(22_40_64/0.06)]
+           focus:ring-4 focus:ring-primary-100 focus:ring-offset-0;
+  }
+  input[type='checkbox'] {
+    @apply rounded-[5px];
+  }
+
+  /* Barra de rolagem fina em todo o app. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+    background-color: rgb(var(--line-strong));
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   * {
     @apply border-line;
   }
 
+  /* Transição curta em tudo que é interativo: hover e foco mudam com fade. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  summary,
+  [role='tab'],
+  [role='button'] {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+
+  /* Diálogos entram com fade e um leve deslize. */
+  [role='dialog'],
+  [role='alertdialog'] {
+    animation: dialogIn 0.2s ease-out;
+  }
+
+  ::selection {
+    background: theme('colors.primary.200');
+    color: rgb(var(--ink));
+  }
+
   :focus-visible {
-    @apply outline-none ring-2 ring-primary-500 ring-offset-1;
+    @apply outline-none ring-2 ring-primary-600 ring-offset-1;
   }
 }
 
 @layer components {
   .form-label {
-    @apply mb-1.5 block text-sm font-medium text-ink-secondary;
+    @apply mb-1.5 block text-sm font-semibold text-ink-secondary;
   }
 
+  /* Campo "preenchido": fundo levemente tingido que vira branco no foco. */
   .form-input {
-    @apply w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-sm text-ink
-           placeholder:text-ink-muted transition-colors
-           hover:border-ink-muted/60
-           focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500/20
-           disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted;
+    @apply min-h-10 w-full rounded-lg border border-line bg-surface-subtle px-3.5 py-2 text-sm text-ink
+           shadow-[inset_0_1px_2px_rgb(22_40_64/0.05)]
+           placeholder:text-ink-muted/80
+           hover:border-line-strong hover:bg-surface
+           focus:border-primary-400 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-primary-100
+           disabled:cursor-not-allowed disabled:bg-surface-subtle disabled:text-ink-muted disabled:shadow-none;
+  }
+
+  select.form-input {
+    @apply cursor-pointer pr-10;
   }
 
   .form-textarea {
@@ -84,16 +155,16 @@
   }
 
   .btn-primary {
-    @apply inline-flex items-center gap-2 rounded-control border border-primary-600 bg-primary-600 px-4 py-2
-           text-sm font-medium text-white transition-colors hover:border-primary-700 hover:bg-primary-700
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1
+    @apply inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary-700 bg-primary-600 px-4 py-2
+           text-sm font-semibold text-white shadow-button hover:bg-primary-700
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1
            disabled:cursor-not-allowed disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center gap-2 rounded-control border border-line-strong bg-surface px-4 py-2
-           text-sm font-medium text-ink-secondary transition-colors hover:bg-surface-subtle hover:text-ink
-           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1;
+    @apply inline-flex min-h-10 items-center gap-2 rounded-lg border border-line-strong bg-surface px-4 py-2
+           text-sm font-semibold text-ink-secondary shadow-button hover:border-primary-300 hover:bg-primary-50/40 hover:text-ink
+           focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1;
   }
 
   .btn-danger {
@@ -103,7 +174,13 @@
   }
 
   .card {
-    @apply rounded-panel border border-line bg-surface shadow-panel;
+    @apply rounded-xl border border-line bg-surface shadow-panel;
+  }
+
+  /* Cartão clicável: realça contorno e sombra no hover. */
+  .card-interactive {
+    @apply rounded-xl border border-line bg-surface shadow-panel transition-[border-color,box-shadow] duration-200
+           hover:border-line-strong hover:shadow-raised;
   }
 
   .section-title {
@@ -127,6 +204,17 @@
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+}
+
+@keyframes dialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 

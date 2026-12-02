@@ -85,8 +85,12 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
             <div
               key={toast.id}
               className={cn(
-                'pointer-events-auto flex gap-3 rounded-lg border bg-white p-3 shadow-lg',
-                toast.kind === 'error' ? 'border-red-200' : toast.kind === 'success' ? 'border-emerald-200' : 'border-slate-200'
+                'pointer-events-auto flex animate-slide-up gap-3 rounded-xl border border-l-4 bg-white p-3 shadow-lg',
+                toast.kind === 'error'
+                  ? 'border-red-200 border-l-red-500'
+                  : toast.kind === 'success'
+                    ? 'border-emerald-200 border-l-emerald-500'
+                    : 'border-slate-200 border-l-primary-400'
               )}
               role={toast.kind === 'error' ? 'alert' : 'status'}
             >
@@ -109,9 +113,9 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
       </div>
 
       {confirmation ? (
-        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={() => closeConfirmation(false)}>
+        <div className="fixed inset-0 z-[90] flex animate-fade-in items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={() => closeConfirmation(false)}>
           <div
-            className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl"
+            className="w-full max-w-md rounded-2xl border border-slate-200 border-t-4 border-t-primary-400 bg-white p-5 shadow-overlay"
             role="dialog"
             aria-modal="true"
             aria-labelledby="global-confirm-title"

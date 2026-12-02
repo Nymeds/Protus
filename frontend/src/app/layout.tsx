@@ -1,11 +1,11 @@
 import type { Metadata } from 'next'
-import { IBM_Plex_Mono, IBM_Plex_Sans } from 'next/font/google'
+import { IBM_Plex_Mono, Inter } from 'next/font/google'
 import './globals.css'
 import { QueryProvider } from '@/components/providers/QueryProvider'
 import { SessionProvider } from '@/components/providers/SessionProvider'
 import { FeedbackProvider } from '@/components/ui/FeedbackProvider'
 
-const plexSans = IBM_Plex_Sans({
+const plexSans = Inter({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
@@ -20,7 +20,7 @@ const plexMono = IBM_Plex_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'PEP IA | Prontuário eletrônico',
+  title: 'Protus | Prontuário eletrônico',
   description: 'Sistema de prontuário eletrônico assistido por inteligência artificial',
 }
 

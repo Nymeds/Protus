@@ -3,6 +3,7 @@
 import { useDeferredValue, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
+import { Avatar } from '@/components/ui/Avatar'
 import {
   AlertTriangle,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   Filter,
   Plus,
   Search,
+  Users,
 } from 'lucide-react'
 import { api } from '@/services/api'
 import { calcAge, format } from '../shared/utils'
@@ -49,6 +51,7 @@ export function PatientsList() {
   return (
     <div className="mx-auto w-full max-w-[1320px] px-4 py-6 lg:px-8 lg:py-8">
       <PageHeader
+        icon={Users}
         title="Pacientes"
         description={`${response?.total || 0} paciente(s) cadastrado(s)`}
         actions={
@@ -109,7 +112,7 @@ export function PatientsList() {
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-[900px] w-full table-fixed">
-              <thead className="bg-slate-50 text-left text-xs font-semibold text-slate-500">
+              <thead className="bg-slate-50/80 text-left text-2xs font-bold uppercase tracking-[0.08em] text-slate-500">
                 <tr className="h-10">
                   <th className="w-[32%] px-5">Paciente</th>
                   <th className="w-[18%] px-5">Contato</th>
@@ -123,10 +126,10 @@ export function PatientsList() {
                   const last = patient.consultations?.[0]
                   const hasRisk = Boolean(patient.allergies || patient.chronicDiseases)
                   return (
-                    <tr key={patient.id} className="h-16 border-t border-slate-100 hover:bg-slate-50/70">
+                    <tr key={patient.id} className="h-[68px] border-t border-slate-100 transition-colors hover:bg-primary-50/40">
                       <td className="px-5 py-2">
                         <Link href={`/patients/${patient.id}`} className="flex min-w-0 items-center gap-3">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-sm font-semibold text-primary-700">{patient.name.charAt(0).toUpperCase()}</div>
+                          <Avatar name={patient.name} />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <p className="truncate text-base font-semibold text-slate-900">{patient.name}</p>

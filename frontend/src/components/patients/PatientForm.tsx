@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, Loader2, Save } from 'lucide-react'
+import { AlertTriangle, Loader2, Save, UserRound } from 'lucide-react'
 import { PageHeader } from '@/components/ui/PageHeader'
 import { api, apiFieldErrors } from '@/services/api'
 import { Patient } from '@/types'
@@ -199,6 +199,7 @@ export function PatientForm({ patient }: { patient?: Patient }) {
       <PageHeader
         backHref={backHref}
         backLabel={patient ? 'Voltar para o paciente' : 'Voltar para pacientes'}
+        icon={UserRound}
         title={patient ? 'Editar paciente' : 'Novo paciente'}
         description="Dados cadastrais e alertas clínicos que aparecem em todos os atendimentos. Só o nome é obrigatório."
       />

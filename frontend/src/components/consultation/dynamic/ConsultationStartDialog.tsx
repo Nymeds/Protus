@@ -301,7 +301,7 @@ export function ConsultationStartDialog({
                   setTermsAccepted(checked)
                   if (!checked) setRememberChoice(false)
                 }}
-                className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
               />
               <span>
                 <span className="block text-sm font-medium text-slate-900">
@@ -323,7 +323,7 @@ export function ConsultationStartDialog({
                   setRememberChoice(checked)
                   if (checked) setTermsAccepted(true)
                 }}
-                className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                className="mt-0.5 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
               />
               <span>
                 <span className="block text-sm font-medium text-slate-800">Deixar esta confirmação marcada nas próximas consultas</span>

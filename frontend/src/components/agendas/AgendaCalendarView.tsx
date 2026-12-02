@@ -6,13 +6,16 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { useQueries, useQuery } from '@tanstack/react-query'
 import {
+  BarChart3,
   BrainCircuit,
   CalendarClock,
+  CalendarDays,
   CalendarPlus,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Clock3,
   ExternalLink,
   FileText,
   MoreHorizontal,
@@ -34,6 +37,8 @@ import {
 import { buildMonthGrid, dateToInput, formatDateHeading, formatMonthHeading, shiftMonth } from '../dashboard/calendar-utils'
 import { cn } from '../shared/utils'
 import { Button } from '@/components/ui/Button'
+import { SectionCard } from '@/components/ui/SectionCard'
+import { IconChip } from '@/components/ui/StatCard'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
 import { AgendaQuickScheduleModal } from './AgendaQuickScheduleModal'
 import { AppointmentOperationDialog } from './AppointmentOperationDialog'
@@ -305,7 +310,7 @@ function DayButton({
       type="button"
       onClick={onClick}
       className={cn(
-        'min-w-0 rounded-md border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2',
+        'min-w-0 rounded-md border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2',
         selected
           ? 'border-primary-600 bg-primary-600 text-white'
           : today
@@ -1000,23 +1005,21 @@ export function AgendaCalendarView({ agendaId }: { agendaId: string }) {
           onSelect={setSelectedDate}
         />
 
-        <section className="rounded-lg border border-slate-200 bg-white" aria-labelledby="month-numbers-title">
-          <h2 id="month-numbers-title" className="border-b border-slate-200 px-4 py-3 text-base font-semibold text-slate-950">
-            Resumo do mês
-          </h2>
-          <dl className="divide-y divide-slate-100">
-            {[
-              { label: 'Consultas marcadas', value: calendarQuery.data?.stats.scheduledThisMonthCount },
-              { label: 'Aguardando atendimento', value: calendarQuery.data?.stats.waitingConsultationsCount },
-              { label: 'Finalizadas', value: calendarQuery.data?.stats.completedConsultationsCount },
-            ].map((row) => (
-              <div key={row.label} className="flex items-baseline justify-between px-4 py-2.5">
-                <dt className="text-sm text-slate-600">{row.label}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-slate-950">{row.value ?? '–'}</dd>
+        <SectionCard id="month-numbers-title" title="Resumo do mês" icon={BarChart3} tone="violet">
+          <dl className="space-y-2 p-3">
+            {([
+              { label: 'Consultas marcadas', value: calendarQuery.data?.stats.scheduledThisMonthCount, icon: CalendarDays, tone: 'blue' },
+              { label: 'Aguardando atendimento', value: calendarQuery.data?.stats.waitingConsultationsCount, icon: Clock3, tone: 'amber' },
+              { label: 'Finalizadas', value: calendarQuery.data?.stats.completedConsultationsCount, icon: CheckCircle2, tone: 'green' },
+            ] as const).map((row) => (
+              <div key={row.label} className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2.5">
+                <IconChip icon={row.icon} tone={row.tone} size="sm" />
+                <dt className="min-w-0 flex-1 text-sm text-slate-600">{row.label}</dt>
+                <dd className="text-xl font-semibold tabular-nums text-slate-950">{row.value ?? '–'}</dd>
               </div>
             ))}
           </dl>
-        </section>
+        </SectionCard>
       </aside>
       </div>
 

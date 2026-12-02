@@ -109,17 +109,25 @@ export function RecordingBar({
           : queueDetail || 'O formulário é preenchido durante a conversa.')
 
   return (
-    <div className={cn('border-b border-line bg-surface px-3 py-2.5', className)} role="region" aria-label="Gravação da consulta">
+    <div
+      className={cn(
+        'border-b border-line px-3 py-3 transition-colors',
+        isRecording ? 'bg-state-danger-soft/60' : 'bg-surface',
+        className
+      )}
+      role="region"
+      aria-label="Gravação da consulta"
+    >
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={isRecording ? onStop : isProcessing ? undefined : onStart}
           disabled={isProcessing || startDisabled}
           className={cn(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition-colors',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1',
+            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full border shadow-sm transition-[color,background-color,box-shadow]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1',
             isRecording
-              ? 'border-state-danger bg-state-danger text-white hover:brightness-95'
+              ? 'border-state-danger bg-state-danger text-white ring-2 ring-state-danger/15 hover:brightness-95'
               : isProcessing || startDisabled
                 ? 'cursor-not-allowed border-line bg-surface-sunken text-ink-muted'
                 : 'border-primary-600 bg-primary-600 text-white hover:bg-primary-700'
@@ -175,7 +183,7 @@ export function RecordingBar({
         <button
           type="button"
           onClick={onPrepare}
-          className="mt-2 inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-control border border-state-warn-line bg-state-warn-soft px-3 text-xs font-medium text-state-warn transition-colors hover:brightness-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1"
+          className="mt-2 inline-flex min-h-8 w-full items-center justify-center gap-1.5 rounded-control border border-state-warn-line bg-state-warn-soft px-3 text-xs font-medium text-state-warn transition-colors hover:brightness-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-1"
         >
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           Registrar consentimentos

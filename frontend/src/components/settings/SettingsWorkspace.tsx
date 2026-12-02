@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CalendarRange, ShieldCheck } from 'lucide-react'
+import { CalendarRange, Settings2, ShieldCheck } from 'lucide-react'
 import { AgendasSettingsManager } from '@/components/settings/AgendasSettingsManager'
 import { RetentionSettingsCard } from '@/components/settings/RetentionSettingsCard'
 import { cn } from '@/components/shared/utils'
@@ -31,6 +31,7 @@ export function SettingsWorkspace() {
     <>
       <div className="mx-auto max-w-[1440px] px-4 pt-6 lg:px-8 lg:pt-8">
         <PageHeader
+          icon={Settings2}
           title="Configurações"
           description="Agendas de atendimento, prontuário usado em cada uma e regras de privacidade dos registros."
           className="mb-3"

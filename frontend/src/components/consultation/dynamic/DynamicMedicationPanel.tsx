@@ -212,7 +212,7 @@ function ReferenceCard({
             href={officialUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2"
+            className="inline-flex min-h-8 items-center justify-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2"
             aria-label={`Abrir fonte oficial de ${title} em uma nova aba`}
           >
             <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Fonte oficial

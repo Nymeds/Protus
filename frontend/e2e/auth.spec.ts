@@ -13,7 +13,7 @@ test('abre o login sem consultar uma sessão anônima', async ({ page }) => {
 
   await page.goto('/login', { waitUntil: 'networkidle' })
 
-  await expect(page.getByText('Entrar no sistema', { exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Entre na sua conta' })).toBeVisible()
   expect(sessionRequests).toBe(0)
 })
 

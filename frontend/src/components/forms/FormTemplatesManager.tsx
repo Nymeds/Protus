@@ -6,9 +6,12 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive,
+  ClipboardList,
   Clock3,
   Copy,
+  FileCheck2,
   FileClock,
+  FilePen,
   FilePlus2,
   MoreHorizontal,
   Pencil,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { StatCard } from '@/components/ui/StatCard'
 import { EmptyState, ErrorState, LoadingState } from '@/components/ui/AsyncState'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { cn } from '@/components/shared/utils'
@@ -120,7 +124,7 @@ function VersionsDialog({ template, onClose }: { template: ClinicalFormTemplate;
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={onClose}>
       <div
         className="w-full max-w-lg overflow-hidden rounded-lg border border-slate-200 bg-white shadow-xl"
         role="dialog"
@@ -202,7 +206,7 @@ function NameDialog({
   }, [busy, onClose])
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/45 p-4" onMouseDown={() => !busy && onClose()}>
+    <div className="fixed inset-0 z-[80] flex animate-fade-in items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]" onMouseDown={() => !busy && onClose()}>
       <form
         className="w-full max-w-md rounded-lg border border-slate-200 bg-white p-5 shadow-xl"
         role="dialog"
@@ -392,6 +396,7 @@ export function FormTemplatesManager() {
       {versionsTemplate ? <VersionsDialog template={versionsTemplate} onClose={() => setVersionsTemplate(null)} /> : null}
 
       <PageHeader
+        icon={ClipboardList}
         title="Formulários clínicos"
         description="Monte os campos do prontuário e defina o que a IA pode preencher. As consultas usam sempre a última versão publicada."
         actions={
@@ -402,28 +407,13 @@ export function FormTemplatesManager() {
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-3" aria-label="Resumo dos formulários">
-        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
-          <div className="flex items-center gap-3">
-            
-            <div><p className="text-2xl font-semibold text-slate-950">{counts.rascunho}</p><p className="text-sm text-slate-500">Rascunhos</p></div>
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
-          <div className="flex items-center gap-3">
-            
-            <div><p className="text-2xl font-semibold text-slate-950">{counts.publicado}</p><p className="text-sm text-slate-500">Publicados</p></div>
-          </div>
-        </div>
-        <div className="rounded-lg border border-slate-200 bg-white px-5 py-4">
-          <div className="flex items-center gap-3">
-            
-            <div><p className="text-2xl font-semibold text-slate-950">{templates.filter((item) => item.isDefault).length}</p><p className="text-sm text-slate-500">Padrões por especialidade</p></div>
-          </div>
-        </div>
-      </section>
+      <dl className="grid gap-4 sm:grid-cols-3" aria-label="Resumo dos formulários">
+        <StatCard label="Rascunhos" value={counts.rascunho} hint="Ainda não usados em consultas" icon={FilePen} tone="amber" />
+        <StatCard label="Publicados" value={counts.publicado} hint="Disponíveis para as agendas" icon={FileCheck2} tone="green" />
+        <StatCard label="Padrões por especialidade" value={templates.filter((item) => item.isDefault).length} hint="Usados quando a agenda não escolhe" icon={Star} tone="blue" />
+      </dl>
 
-      <div className="mt-6 flex gap-1 overflow-x-auto rounded-lg border border-slate-200 bg-white p-1" role="tablist" aria-label="Filtrar formulários">
+      <div className="mt-6 flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 shadow-sm" role="tablist" aria-label="Filtrar formulários">
         {FILTERS.map((item) => (
           <button
             key={item.id}
@@ -433,10 +423,11 @@ export function FormTemplatesManager() {
             onClick={() => setFilter(item.id)}
             className={cn(
               'min-h-9 whitespace-nowrap rounded-md px-3 text-sm font-medium transition-colors',
-              filter === item.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'
+              filter === item.id ? 'bg-primary-50 text-primary-800 shadow-sm ring-1 ring-primary-200' : 'text-slate-600 hover:bg-slate-100'
             )}
           >
-            {item.label} <span className={cn('ml-1 text-xs', filter === item.id ? 'text-slate-300' : 'text-slate-400')}>{counts[item.id]}</span>
+            {item.label}{' '}
+            <span className={cn('ml-1 rounded-full px-1.5 py-0.5 text-xs tabular-nums', filter === item.id ? 'bg-white text-primary-800' : 'bg-slate-100 text-slate-500')}>{counts[item.id]}</span>
           </button>
         ))}
       </div>

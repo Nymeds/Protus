@@ -1,24 +1,26 @@
 'use client'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
-import { Pencil, Trash2, CalendarClock, FileText, Loader2, AlertTriangle, Pill, Activity } from 'lucide-react'
+import { Pencil, Trash2, CalendarClock, FileText, Loader2, AlertTriangle, Pill, Activity, History, IdCard, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { format, calcAge } from '../shared/utils'
 import { useFeedback } from '@/components/ui/FeedbackProvider'
 import { EmptyState, LoadingState } from '@/components/ui/AsyncState'
 import { PageHeader } from '@/components/ui/PageHeader'
+import { SectionCard } from '@/components/ui/SectionCard'
+import { IconChip } from '@/components/ui/StatCard'
 import { formatCpf, formatPhone } from '@/lib/masks'
 
 const STATUS_BADGE: Record<string, { label: string; cls: string }> = {
-  scheduled: { label: 'Agendada', cls: 'bg-blue-50 text-blue-600' },
-  em_espera: { label: 'Agendada', cls: 'bg-blue-50 text-blue-600' },
-  active: { label: 'Em consulta', cls: 'bg-amber-50 text-amber-600' },
-  em_consulta: { label: 'Em consulta', cls: 'bg-amber-50 text-amber-600' },
-  finalizado: { label: 'Finalizada', cls: 'bg-green-50 text-green-600' },
-  completed: { label: 'Concluída', cls: 'bg-green-50 text-green-600' },
-  cancelado: { label: 'Cancelada', cls: 'bg-slate-100 text-slate-600' },
-  faltou: { label: 'Faltou', cls: 'bg-red-50 text-red-700' },
+  scheduled: { label: 'Agendada', cls: 'border border-primary-200 bg-primary-50 text-primary-800' },
+  em_espera: { label: 'Agendada', cls: 'border border-primary-200 bg-primary-50 text-primary-800' },
+  active: { label: 'Em consulta', cls: 'border border-amber-200 bg-amber-50 text-amber-800' },
+  em_consulta: { label: 'Em consulta', cls: 'border border-amber-200 bg-amber-50 text-amber-800' },
+  finalizado: { label: 'Finalizada', cls: 'border border-emerald-200 bg-emerald-50 text-emerald-800' },
+  completed: { label: 'Concluída', cls: 'border border-emerald-200 bg-emerald-50 text-emerald-800' },
+  cancelado: { label: 'Cancelada', cls: 'border border-slate-200 bg-slate-100 text-slate-600' },
+  faltou: { label: 'Faltou', cls: 'border border-red-200 bg-red-50 text-red-700' },
 }
 
 export function PatientDetail({ patientId }: { patientId: string }) {
@@ -99,17 +101,20 @@ export function PatientDetail({ patientId }: { patientId: string }) {
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="order-2 min-w-0 space-y-5 xl:order-1">
           {!summary.isPending && !summary.data ? (
-            <section className="flex flex-col gap-3 rounded-lg border border-dashed border-slate-300 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="text-base font-semibold text-slate-950">Resumo do histórico</h2>
-                <p className="mt-0.5 text-sm text-slate-500">Gere um resumo com problemas ativos, medicações e pontos de atenção a partir dos atendimentos anteriores.</p>
+            <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5 shadow-panel sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3">
+                <IconChip icon={Sparkles} tone="blue" size="sm" />
+                <div>
+                  <h2 className="text-base font-semibold text-slate-950">Resumo do histórico</h2>
+                  <p className="mt-0.5 text-sm text-slate-500">Gere um resumo com problemas ativos, medicações e pontos de atenção a partir dos atendimentos anteriores.</p>
+                </div>
               </div>
               <button onClick={() => summary.mutate()} className="btn-secondary shrink-0">
                 <FileText className="w-4 h-4" /> Gerar resumo
               </button>
             </section>
           ) : (
-            <section className="rounded-lg border border-primary-200 bg-white p-5 shadow-sm">
+            <section className="rounded-xl border border-l-4 border-primary-200 border-l-primary-400 bg-white p-5 shadow-panel">
               <div className="flex items-center gap-2 mb-3">
                 <h2 className="text-base font-semibold text-slate-950">Resumo do histórico</h2>
                 {summary.data?.consultationCount != null && (
@@ -173,11 +178,13 @@ export function PatientDetail({ patientId }: { patientId: string }) {
               )}
             </section>
           )}
-          <div className="card">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h2 className="text-base font-semibold text-slate-950">Histórico de consultas</h2>
-              <span className="text-sm text-slate-500">{patient.consultations?.length || 0} consulta(s)</span>
-            </div>
+          <SectionCard
+            id="historico-consultas-titulo"
+            title="Histórico de consultas"
+            icon={History}
+            tone="violet"
+            action={<span className="rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-medium text-ink-secondary">{patient.consultations?.length || 0} consulta(s)</span>}
+          >
             {!patient.consultations?.length ? (
               <EmptyState
                 title="Nenhuma consulta registrada"
@@ -185,7 +192,7 @@ export function PatientDetail({ patientId }: { patientId: string }) {
                 action={<Link href="/agendas" className="btn-primary"><CalendarClock className="w-4 h-4" /> Agendar consulta</Link>}
               />
             ) : (
-              <div className="divide-y divide-slate-50">
+              <div className="space-y-2 p-3">
                 {patient.consultations.map((c) => {
                   const badge = STATUS_BADGE[c.status] || STATUS_BADGE.em_espera
                   const isScheduled = c.status === 'scheduled' || c.status === 'em_espera'
@@ -193,14 +200,10 @@ export function PatientDetail({ patientId }: { patientId: string }) {
                     <Link
                       key={c.id}
                       href={`/consultations/${c.id}`}
-                      className="flex items-center justify-between px-5 py-4 hover:bg-slate-50 transition-colors"
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 transition-[border-color,background-color,box-shadow] hover:border-primary-200 hover:bg-white hover:shadow-sm"
                     >
                       <div className="flex items-center gap-3">
-                        {isScheduled && (
-                          <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
-                            <CalendarClock className="w-4 h-4 text-blue-500" />
-                          </div>
-                        )}
+                        <IconChip icon={isScheduled ? CalendarClock : FileText} tone={isScheduled ? 'blue' : 'green'} size="sm" />
                         <div>
                           <p className="text-base font-medium text-slate-900">
                             {c.chiefComplaint || (isScheduled ? 'Consulta agendada' : 'Consulta sem queixa registrada')}
@@ -212,33 +215,36 @@ export function PatientDetail({ patientId }: { patientId: string }) {
                           </p>
                         </div>
                       </div>
-                      <span className={`text-sm px-2.5 py-1 rounded-full ${badge.cls}`}>{badge.label}</span>
+                      <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${badge.cls}`}>{badge.label}</span>
                     </Link>
                   )
                 })}
               </div>
             )}
-          </div>
+          </SectionCard>
         </div>
         <aside className="order-1 space-y-4 xl:order-2">
           {(patient.allergies || patient.chronicDiseases) && (
             <section className="grid grid-cols-1 gap-3">
               {patient.allergies && (
-                <div className="rounded-lg border border-red-100 border-l-4 border-l-red-400 bg-red-50/60 p-4">
+                <div className="rounded-xl border border-red-100 border-l-4 border-l-red-400 bg-red-50/60 p-4 shadow-sm">
                   <p className="form-label flex items-center gap-1.5 text-red-700"><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" /> Alergias</p>
                   <p className="text-base text-slate-900">{patient.allergies}</p>
                 </div>
               )}
               {patient.chronicDiseases && (
-                <div className="rounded-lg border border-amber-100 border-l-4 border-l-amber-400 bg-amber-50/60 p-4">
+                <div className="rounded-xl border border-amber-100 border-l-4 border-l-amber-400 bg-amber-50/60 p-4 shadow-sm">
                   <p className="form-label text-amber-700">Doenças crônicas</p>
                   <p className="text-base text-slate-900">{patient.chronicDiseases}</p>
                 </div>
               )}
             </section>
           )}
-          <section className="overflow-hidden rounded-lg border border-slate-200 bg-white" aria-label="Dados cadastrais">
-            <h2 className="border-b border-slate-200 px-4 py-3 text-base font-semibold text-slate-950">Dados cadastrais</h2>
+          <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-panel" aria-labelledby="dados-cadastrais-titulo">
+            <div className="flex items-center gap-3 border-b border-slate-200 bg-slate-50/80 px-4 py-3">
+              <IconChip icon={IdCard} tone="green" size="sm" />
+              <h2 id="dados-cadastrais-titulo" className="text-base font-semibold text-slate-950">Dados cadastrais</h2>
+            </div>
             {(() => {
               const fields = [
                 { label: 'Nascimento', value: patient.birthDate ? new Date(`${patient.birthDate.slice(0, 10)}T12:00:00`).toLocaleDateString('pt-BR') : null },

@@ -789,7 +789,7 @@ export function AgendasSettingsManager() {
                     type="checkbox"
                     checked={form.workOnHolidays}
                     onChange={(event) => setForm((current) => ({ ...current, workOnHolidays: event.target.checked }))}
-                    className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                    className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
                   />
                 </label>
               </div>
@@ -854,7 +854,7 @@ export function AgendasSettingsManager() {
                             type="checkbox"
                             checked={shift.enabled}
                             onChange={(event) => updateShift(index, 'enabled', event.target.checked)}
-                            className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-500"
+                            className="h-4 w-4 rounded border-slate-300 text-primary-600 focus:ring-primary-600"
                           />
                         </label>
                       </div>
