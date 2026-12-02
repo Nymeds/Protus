@@ -1,4 +1,4 @@
-import { getPrisma } from '../../lib/prisma'
+import { getPrisma, isSqliteDatabase } from '../../lib/prisma'
 import { CONSULTATION_STATUS, normalizeConsultationStatus } from '../../lib/schedule'
 import { addOutboxEvent, kickOutbox } from '../../platform/outbox/outbox'
 import { JOB_TOPICS, type JobPayloads } from '../../platform/jobs/topics'
@@ -263,7 +263,9 @@ export async function handleTranscribeAudioBlockJob(
 export async function appendReadyAudioBlocks(consultationId: string, userId: string, now = new Date()) {
   const prisma = getPrisma()
   const appendedSequences = await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT 1 FROM "Consultation" WHERE "id" = ${consultationId} FOR UPDATE`
+    if (!isSqliteDatabase()) {
+      await tx.$executeRaw`SELECT 1 FROM "Consultation" WHERE "id" = ${consultationId} FOR UPDATE`
+    }
     const consultation = await tx.consultation.findUnique({
       where: { id: consultationId },
       select: { id: true, userId: true, status: true, startedAt: true },

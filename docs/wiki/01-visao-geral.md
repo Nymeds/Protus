@@ -17,7 +17,7 @@ falante autorizado e citação literal. O que não passa vai para **quarentena**
 
 | Camada | Tecnologias | Porta |
 |--------|-------------|-------|
-| **Backend** | Fastify 5, Prisma 6 + Postgres 16 (`prisma migrate`), pg-boss (outbox e fila), SDK OpenAI (Responses API), TypeScript/CommonJS, `tsx` (dev) / `tsc` (build) | **3000** |
+| **Backend** | Fastify 5, Prisma 6 (SQLite no dev; Postgres 16 com `prisma migrate` no prod), pg-boss no prod (outbox e fila), SDK OpenAI (Responses API), TypeScript/CommonJS, `tsx` (dev) / `tsc` (build) | **3000** |
 | **Frontend** | Next.js 15 (App Router), React 19, TanStack Query, Tailwind 3, `lucide-react`, TypeScript/ESNext (alias `@/` → `src/`) | **3001** |
 | **Monorepo** | npm workspaces (`backend`, `frontend`; raiz orquestra com `concurrently`) | — |
 
@@ -38,7 +38,7 @@ API Fastify (:3000)
    ├── services/     — IA (OpenAI), diarização, retenção, cripto, formulários
    └── lib/          — prisma, auth, agenda, consentimento, feriados
    ▼
-Prisma → Postgres 16          Worker (embutido ou `npm run worker`): transcreve blocos, interpreta
+Prisma → SQLite (dev) ou Postgres 16 (prod)          Worker (embutido ou `npm run worker`): transcreve blocos, interpreta
 ```
 
 Caminho típico de uma requisição:

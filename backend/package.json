@@ -7,17 +7,21 @@
     "start": "node dist/server.js",
     "worker": "tsx src/worker.ts",
     "start:worker": "node dist/worker.js",
-    "test": "tsx --test src/lib/validation.test.ts src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/dynamic-clinical-ai.precision.test.ts src/services/ai/precision.test.ts src/services/speech.service.test.ts src/services/ai-providers.test.ts src/evals/evals.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts src/services/ai/transcript-segmentation.test.ts src/modules/consultations/turn-roles.test.ts src/platform/platform.test.ts src/modules/capture/audio-blocks.test.ts",
+    "test": "tsx --test src/lib/validation.test.ts src/lib/schedule.test.ts src/lib/dynamic-consent-timeline.test.ts src/services/dynamic-clinical-ai.service.test.ts src/services/dynamic-clinical-ai.extraction.test.ts src/services/dynamic-clinical-ai.precision.test.ts src/services/ai/precision.test.ts src/services/speech.service.test.ts src/services/ai-providers.test.ts src/evals/evals.test.ts src/services/dynamic-ai-reconciliation.service.test.ts src/services/clinical-forms.service.test.ts src/services/retention.service.test.ts src/services/review.service.test.ts src/services/ai/transcript-segmentation.test.ts src/modules/consultations/turn-roles.test.ts src/platform/platform.test.ts src/modules/capture/audio-blocks.test.ts src/platform/jobs/local-runner.test.ts",
     "test:integracao": "tsx --test src/integration/captura.integration.test.ts",
+    "test:integracao:dev": "tsx --test src/integration/captura-dev.integration.test.ts",
     "eval": "tsx src/scripts/run-evals.ts",
     "eval:psychology": "tsx src/scripts/run-evals.ts --suite psicologia-bordas,psicologia",
     "eval:transcricao": "tsx src/scripts/run-transcription-eval.ts",
     "db:generate": "prisma generate",
+    "db:prepare": "tsx src/scripts/prepare-database.ts",
+    "db:push": "prisma db push",
     "db:studio": "prisma studio",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
     "db:seed": "tsx src/scripts/seed.ts",
-    "db:reset": "prisma migrate reset --force --skip-seed && tsx src/scripts/seed.ts"
+    "db:reset": "prisma migrate reset --force --skip-seed && tsx src/scripts/seed.ts",
+    "db:reset:dev": "prisma db push --force-reset --skip-generate && tsx src/scripts/seed.ts"
   },
   "engines": {
     "node": ">=20"

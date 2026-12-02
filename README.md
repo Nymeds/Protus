@@ -33,17 +33,29 @@ diagnósticos, avaliações e referências farmacológicas exigem revisão profi
 
 - Node.js 20 ou superior (exigência do Fastify 5);
 - npm;
-- Docker (para o Postgres 16 local) ou um Postgres 16 já instalado;
+- para o ambiente de prod: Docker (Postgres 16). O dev não precisa de Docker;
 - chave da OpenAI para transcrição e IA.
 
 ## Instalação e execução
 
 Na raiz do monorepo:
 
+Há dois ambientes, escolhidos pela `DATABASE_URL` do `.env`:
+
+| | Dev (padrão) | Prod |
+|---|---|---|
+| Banco | SQLite em `backend/prisma/dev.db` (`file:./dev.db`) | Postgres 16 (`postgresql://...`) |
+| Schema | `prisma db push` (sem migrações) | migrações versionadas (`prisma migrate deploy`) |
+| Fila e avisos | dentro do próprio processo | pg-boss e `LISTEN/NOTIFY` |
+| Docker | não precisa | `docker-compose.yml` |
+| Pipeline | `npm run ambiente:dev` (já roda dentro do `npm run dev`) | `npm run ambiente:prod` (`scripts/bootstrap.sh`) |
+
+O schema é um só (`backend/prisma/schema.prisma`); no dev o Prisma usa uma cópia com o
+provider trocado para SQLite, gerada sozinha.
+
 ```bash
 npm install
-npm run setup   # sobe o Postgres (docker compose), aplica as migrações e cria os dados fictícios
-npm run dev
+npm run dev     # prepara o banco de dev (Prisma Client, schema e seed) e sobe tudo
 ```
 
 - frontend: <http://localhost:3001>
@@ -54,17 +66,21 @@ O backend já sobe com o worker embutido (fila de tarefas, transcrição dos blo
 interpretação). Para rodar o worker em outro processo, use `JOBS_WORKER=separado` na API e
 `npm run worker --workspace=backend`.
 
-Comandos do banco: `npm run db:up` / `db:down` (contêiner), `db:migrate` (cria uma migração
-nova a partir do schema), `db:deploy` (aplica as pendentes), `db:seed` e `db:reset` (apaga
-tudo e recria com o seed).
+Comandos do banco no dev: `npm run db:push` (aplica o schema), `db:seed` e `db:reset:dev`
+(apaga o `dev.db` e recria com a seed). No prod: `npm run db:up` / `db:down` (contêiner),
+`db:migrate` (cria uma migração nova a partir do schema), `db:deploy` (aplica as pendentes),
+`db:seed`, `db:reset` e `setup:docker` (sobe o contêiner, migra e roda a seed).
+
+Mudou o schema? Rode `npm run db:migrate` num ambiente com Postgres para criar a migração do
+prod; no dev, `npm run dev` aplica a mudança com `db push`.
 
 Também é possível iniciar separadamente com `npm run dev:backend` e
 `npm run dev:frontend`.
 
 ## No GitHub (Codespaces e Actions)
 
-Sem Docker na máquina, o projeto roda inteiro no GitHub. A peça central é
-[`scripts/bootstrap.sh`](./scripts/bootstrap.sh) (`npm run ambiente`): ela confere cada parte e
+O ambiente de prod roda no GitHub. A peça central é
+[`scripts/bootstrap.sh`](./scripts/bootstrap.sh) (`npm run ambiente:prod`): ela confere cada parte e
 instala ou cria só o que falta. Pode rodar quantas vezes quiser.
 
 | Etapa | Se já existe | Se falta |
@@ -84,9 +100,10 @@ Opções: `--rapido` (só banco, migrações e seed), `--com-testes`, `--sem-doc
   [`.devcontainer`](./.devcontainer/devcontainer.json) traz Node 22 e Docker, roda a preparação na
   criação e a versão rápida a cada religada. Depois, `npm run dev`; a porta 3001 abre o frontend,
   que repassa `/api` ao backend. Cadastre `OPENAI_API_KEY` em Settings → Codespaces → Secrets.
-- **Actions**: [`.github/workflows/ambiente.yml`](./.github/workflows/ambiente.yml) roda a
-  preparação do zero num runner Ubuntu, os testes (inclusive a integração com Postgres), confere
-  que a segunda execução não cria nada novo e faz o build do frontend. Roda em push na `main`,
+- **Actions**: [`.github/workflows/ambiente.yml`](./.github/workflows/ambiente.yml) tem um job por
+  ambiente. **Dev**: prepara o SQLite, roda os testes (inclusive a integração no SQLite) e confere
+  que a segunda preparação não cria nada. **Prod**: roda o `bootstrap.sh` do zero com Docker,
+  os testes (inclusive a integração com Postgres), confere a idempotência e faz o build do frontend. Roda em push na `main`,
   em pull request e manualmente ("Run workflow").
 
 ## Variáveis de ambiente

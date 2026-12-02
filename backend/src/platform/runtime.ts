@@ -1,8 +1,9 @@
-import { getPrisma } from '../lib/prisma'
+import { getPrisma, isSqliteDatabase } from '../lib/prisma'
+import { createLocalJobRunner, prismaLocalOutboxStore } from './jobs/local-runner'
 import { startConsultationEventListener } from './events/listener'
 import { jobSender, registerJobHandlers, startJobQueue, stopJobQueue } from './jobs/queue'
 import { JOB_TOPICS } from './jobs/topics'
-import { publishPendingOutbox, startOutboxDispatcher } from './outbox/outbox'
+import { publishPendingOutbox, registerOutboxKick, startOutboxDispatcher } from './outbox/outbox'
 import { handleInterpretConsultationJob } from '../modules/consultations/interpretation.job'
 import {
   handleTranscribeAudioBlockJob,
@@ -27,6 +28,8 @@ type Logger = { error: (payload: unknown, message?: string) => void; info?: (mes
 
 /** API: escuta os avisos do Postgres e entrega aos navegadores conectados por SSE. */
 export function startApiBackground(logger: Logger) {
+  // SQLite (dev): avisos andam só dentro do processo; não há LISTEN/NOTIFY.
+  if (isSqliteDatabase()) return { stop: async () => undefined }
   const listener = startConsultationEventListener({
     onError: (error) => logger.error({ name: error instanceof Error ? error.name : 'Error' }, 'Falha na escuta de avisos'),
   })
@@ -35,19 +38,10 @@ export function startApiBackground(logger: Logger) {
 
 /** Worker: fila pg-boss, despachante da outbox e varredura de blocos parados. */
 export async function startWorkerBackground(logger: Logger) {
-  const boss = await startJobQueue((error) => logger.error(
-    { name: error instanceof Error ? error.name : 'Error', message: error instanceof Error ? error.message : '' },
-    'Falha na fila de tarefas'
-  ))
-  await registerJobHandlers(boss, {
+  const handlers = {
     [JOB_TOPICS.transcribeAudioBlock]: handleTranscribeAudioBlockJob,
     [JOB_TOPICS.interpretConsultation]: handleInterpretConsultationJob,
-  })
-  const sender = jobSender(boss)
-  const dispatcher = startOutboxDispatcher({
-    publish: () => publishPendingOutbox(getPrisma(), sender),
-    onError: (error) => logger.error({ name: error instanceof Error ? error.name : 'Error' }, 'Falha ao despachar a outbox'),
-  })
+  }
   const sweep = setInterval(() => {
     void sweepStalledAudioBlocks().catch((error) => logger.error(
       { name: error instanceof Error ? error.name : 'Error' },
@@ -56,6 +50,35 @@ export async function startWorkerBackground(logger: Logger) {
   }, 15_000)
   sweep.unref?.()
 
+  if (isSqliteDatabase()) {
+    // Dev: a outbox é executada aqui mesmo, sem pg-boss nem Postgres.
+    const runner = createLocalJobRunner({
+      store: prismaLocalOutboxStore(getPrisma()),
+      handlers,
+      onError: (error) => logger.error({ name: error instanceof Error ? error.name : 'Error' }, 'Falha no executor local de tarefas'),
+    })
+    registerOutboxKick(runner.kick)
+    runner.start()
+    logger.info?.('Tarefas em segundo plano no proprio processo (SQLite, ambiente de dev)')
+    return {
+      stop: async () => {
+        clearInterval(sweep)
+        runner.stop()
+        registerOutboxKick(() => undefined)
+      },
+    }
+  }
+
+  const boss = await startJobQueue((error) => logger.error(
+    { name: error instanceof Error ? error.name : 'Error', message: error instanceof Error ? error.message : '' },
+    'Falha na fila de tarefas'
+  ))
+  await registerJobHandlers(boss, handlers)
+  const sender = jobSender(boss)
+  const dispatcher = startOutboxDispatcher({
+    publish: () => publishPendingOutbox(getPrisma(), sender),
+    onError: (error) => logger.error({ name: error instanceof Error ? error.name : 'Error' }, 'Falha ao despachar a outbox'),
+  })
   return {
     stop: async () => {
       clearInterval(sweep)

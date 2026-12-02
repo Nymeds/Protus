@@ -19,7 +19,7 @@ Decisões registradas: [`docs/decisions/`](docs/decisions/README.md).
 ## Stack
 
 - **Monorepo** npm workspaces: `backend/` e `frontend/` (a raiz só orquestra).
-- **Backend**: Fastify 5, Prisma 6 + Postgres 16 (`prisma migrate`), pg-boss (fila com outbox),
+- **Backend**: Fastify 5, Prisma 6 (SQLite no dev, Postgres 16 com `prisma migrate` no prod), pg-boss no prod (fila com outbox),
   SDK `openai` 6.49.0 (Responses API), Zod 4, TypeScript (CommonJS). `tsx` em dev, `tsc` no build.
   Porta **3000**. Código em `src/modules/<módulo>` (rotas e controllers por assunto) e
   `src/platform/` (outbox, fila, avisos ao vivo); `services/` e `lib/` seguem compartilhados.
@@ -33,8 +33,9 @@ Na raiz:
 
 ```bash
 npm install            # instala os dois workspaces
-npm run setup          # Postgres no Docker + migrações + seed com dados fictícios
-npm run db:migrate     # mudou o schema? gera e aplica uma migração nova (nunca edite uma já aplicada)
+npm run dev            # dev: prepara o SQLite (Prisma Client, db push, seed) e sobe tudo
+npm run ambiente:prod  # prod: Docker + Postgres + migrações + seed (scripts/bootstrap.sh, Linux)
+npm run db:migrate     # mudou o schema? gera a migração do prod (precisa de Postgres; nunca edite uma já aplicada)
 npm run db:generate    # regenera o Prisma Client depois de mexer no schema
 npm run dev            # backend (3000, com worker embutido) + frontend (3001)
 ```
@@ -44,7 +45,8 @@ Validação — rode **tudo** o que se aplica antes de considerar uma mudança p
 ```bash
 npm run build --workspace=backend     # tsc: o build falha com erro de tipo
 npm test --workspace=backend          # node:test via tsx (não checa tipos; por isso o build acima)
-npm run test:integracao --workspace=backend  # Postgres de verdade (banco pep_test); precisa de npm run db:up
+npm run test:integracao:dev --workspace=backend  # integração no SQLite (dev), sem Docker
+npm run test:integracao --workspace=backend      # integração no Postgres (banco pep_test); precisa de Docker
 npm run lint --workspace=frontend     # eslint com --max-warnings=0
 npm test --workspace=frontend         # vitest
 npm run build --workspace=frontend
@@ -147,8 +149,13 @@ Mapa completo "onde está a função que…": [`docs/wiki/10-mapa-de-funcoes.md`
 - `.env` na **raiz** (modelo em `.env.EXAMPLE`). O backend carrega a raiz e depois
   `backend/.env` por cima. O Next lê só `frontend/.env*`: `NEXT_PUBLIC_API_URL` vai lá ou no
   ambiente do processo, e é embutida no build.
-- `DATABASE_URL` aponta para o Postgres (padrão do `docker-compose.yml`). URL `file:` antiga
-  do SQLite falha com mensagem explicando a troca.
+- `DATABASE_URL` escolhe o ambiente: `file:./dev.db` (dev, SQLite, padrão) ou `postgresql://...`
+  (prod). Código que usa SQL específico do Postgres (`FOR UPDATE`, `pg_notify`) precisa de um
+  caminho para o SQLite (`isSqliteDatabase()`); o resto do acesso passa pelo Prisma e vale nos dois.
+- No dev, o Prisma usa `backend/prisma/sqlite/schema.prisma`, cópia gerada pelo `prisma.config.ts`
+  (fora do git). Edite sempre `backend/prisma/schema.prisma`.
+- Trocou de ambiente? O Prisma Client precisa ser gerado de novo; `npm run dev` faz isso, mas
+  no Windows feche o backend antes (o arquivo do motor do Prisma fica travado em uso).
 - `DATA_ENCRYPTION_KEY` é obrigatória em produção (áudio e documento restrito criptografados).
 - Áudios ficam em `backend/uploads/audio/` (blocos em `uploads/audio/blocos/`, fora do git) e
   obedecem a política de retenção.

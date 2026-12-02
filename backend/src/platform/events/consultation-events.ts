@@ -1,4 +1,4 @@
-import { getPrisma } from '../../lib/prisma'
+import { getPrisma, isSqliteDatabase } from '../../lib/prisma'
 
 /**
  * Avisos ao vivo de uma consulta (Server-Sent Events). O aviso diz apenas o que
@@ -91,6 +91,12 @@ export function parseConsultationEvent(raw: string): ConsultationEvent | null {
  */
 export async function publishConsultationEvent(event: ConsultationEvent) {
   const payload = JSON.stringify({ ...event, at: event.at || new Date().toISOString() })
+  if (isSqliteDatabase()) {
+    // Dev (SQLite): API e worker no mesmo processo; o aviso vai direto aos assinantes.
+    const parsed = parseConsultationEvent(payload)
+    if (parsed) consultationEventHub.dispatch(parsed)
+    return
+  }
   try {
     await getPrisma().$executeRaw`SELECT pg_notify(${EVENTS_CHANNEL}, ${payload})`
   } catch (error) {

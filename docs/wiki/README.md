@@ -61,7 +61,7 @@ evidência literal. Tudo em português do Brasil.
 
 ```bash
 npm install            # instala os dois workspaces (raiz)
-npm run setup          # Postgres (docker compose) + migrações + seed fictício
+npm run dev            # dev: SQLite preparado sozinho (schema + seed) e servidores no ar
 npm run db:generate    # regenera o Prisma Client após mexer no schema
 npm run dev            # sobe backend (3000) + frontend (3001)
 ```

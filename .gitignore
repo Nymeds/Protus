@@ -18,3 +18,6 @@ playwright-report/
 # Relatorios locais do conjunto de avaliacao
 evals/reports/*
 !evals/reports/.gitkeep
+
+# Copia SQLite do schema, gerada pelo prisma.config.ts no ambiente de dev
+backend/prisma/sqlite/

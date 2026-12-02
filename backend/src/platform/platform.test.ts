@@ -8,7 +8,7 @@ import {
   parseConsultationEvent,
 } from './events/consultation-events'
 import { workerModeFromEnv } from './runtime'
-import { DEV_DATABASE_URL, resolveDatabaseUrl } from '../lib/prisma'
+import { databaseKindFromUrl, resolveDatabaseUrl, sqliteSchemaFrom } from '../lib/database-url'
 
 test('id de tarefa da outbox e estavel por evento e tem formato de UUID', () => {
   const first = deterministicJobId('evento-1')
@@ -87,10 +87,18 @@ test('modo do worker e URL do banco', () => {
   assert.equal(workerModeFromEnv('qualquer'), 'embutido')
 
   const env = (value: Record<string, string>) => value as unknown as NodeJS.ProcessEnv
-  assert.equal(resolveDatabaseUrl(env({ NODE_ENV: 'test' })), DEV_DATABASE_URL)
+  // Dev: SQLite em backend/prisma/dev.db, com ou sem DATABASE_URL.
+  assert.match(resolveDatabaseUrl(env({ NODE_ENV: 'test' })), /^file:.*prisma[\\/]dev\.db$/)
+  assert.match(resolveDatabaseUrl(env({ DATABASE_URL: 'file:./dev.db' })), /^file:.*prisma[\\/]dev\.db$/)
+  assert.equal(databaseKindFromUrl('file:./dev.db'), 'sqlite')
+  // Prod: Postgres como veio.
   assert.equal(resolveDatabaseUrl(env({ DATABASE_URL: 'postgresql://a@b/c' })), 'postgresql://a@b/c')
-  assert.throws(() => resolveDatabaseUrl(env({ DATABASE_URL: 'file:./dev.db' })), /SQLite/)
+  assert.equal(databaseKindFromUrl('postgres://a@b/c'), 'postgres')
+  assert.throws(() => databaseKindFromUrl('mysql://a@b/c'), /invalida/)
   assert.throws(() => resolveDatabaseUrl(env({ NODE_ENV: 'production' })), /obrigatoria/)
+  // Mesmo schema nos dois ambientes; só o provider muda.
+  assert.match(sqliteSchemaFrom('datasource db {\n  provider = "postgresql"\n}'), /provider = "sqlite"/)
+  assert.throws(() => sqliteSchemaFrom('datasource db { provider = "mysql" }'), /provider/)
 })
 
 test('preparacao do ambiente: nome do banco e URL de manutencao', async () => {

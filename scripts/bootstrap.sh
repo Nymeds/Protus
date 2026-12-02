@@ -190,7 +190,7 @@ if [ "$faltando" -gt 0 ]; then novo "$faltando variável(is) nova(s) acrescentad
 
 case "$(env_valor DATABASE_URL .env)" in
   postgres*) ok "DATABASE_URL aponta para Postgres" ;;
-  *) env_definir DATABASE_URL "\"$DEFAULT_DB_URL\"" .env; novo "DATABASE_URL trocada para o Postgres local (era SQLite ou vazia)" ;;
+  *) env_definir DATABASE_URL "\"$DEFAULT_DB_URL\"" .env; novo "DATABASE_URL trocada para o Postgres (este é o ambiente de prod; o dev usa SQLite)" ;;
 esac
 [ -n "$(env_valor TEST_DATABASE_URL .env)" ] || { env_definir TEST_DATABASE_URL "\"$DEFAULT_TEST_DB_URL\"" .env; novo "TEST_DATABASE_URL definida"; }
 JWT="$(env_valor JWT_SECRET .env)"

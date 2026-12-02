@@ -2,7 +2,7 @@ import { buildServer } from './app'
 import { startRetentionWorker } from './services/retention.service'
 import { hasSensitiveDataEncryption } from './services/sensitive-data.service'
 import { startApiBackground, startWorkerBackground, workerModeFromEnv } from './platform/runtime'
-import { disconnectPrisma } from './lib/prisma'
+import { disconnectPrisma, isSqliteDatabase } from './lib/prisma'
 
 const server = buildServer()
 
@@ -22,7 +22,12 @@ const start = async () => {
 
     const apiBackground = startApiBackground(server.log)
     stops.push(apiBackground.stop)
-    const workerMode = workerModeFromEnv()
+    let workerMode = workerModeFromEnv()
+    if (isSqliteDatabase() && workerMode === 'separado') {
+      // No SQLite (dev) os avisos só circulam dentro do processo: worker separado não avisaria a tela.
+      server.log.warn('JOBS_WORKER=separado exige Postgres; no SQLite o worker roda embutido')
+      workerMode = 'embutido'
+    }
     if (workerMode === 'embutido') {
       const worker = await startWorkerBackground(server.log)
       stops.push(worker.stop)

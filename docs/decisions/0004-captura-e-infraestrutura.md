@@ -63,13 +63,22 @@ devolve rótulos de falante e não há sucessor documentado para a diarização.
    `ambiente.yml` do Actions roda o script do zero, os testes e uma segunda execução que não
    pode criar nada. Motivo: o Docker não funciona no computador de desenvolvimento atual.
 
+9. **Dois ambientes com o mesmo schema** (revisão de 02/12/2026). O Docker não funciona no
+   computador de desenvolvimento, então o **dev** volta ao SQLite em arquivo: o `prisma.config.ts`
+   gera uma cópia do schema com o provider trocado, `npm run dev` gera o Prisma Client, aplica o
+   schema com `db push` e roda a seed, e a outbox é executada por um executor local dentro do
+   processo (mesmas políticas de tentativas e de coalescência por consulta). Os avisos ao vivo
+   andam pelo próprio processo. O **prod** segue com Postgres 16, migrações, pg-boss e
+   `LISTEN/NOTIFY`. O tipo do banco sai da `DATABASE_URL`. O GitHub Actions testa os dois.
+
 ## Consequências
 
 - Os invariantes de governança da IA não mudaram: falante autorizado, citação literal,
   quarentena, risco, manual vence IA, consentimento. O worker aplica as mesmas travas da rota
   (dono, consulta em andamento, consentimento vigente, documento disponível); consentimento
   retirado depois da gravação impede que o bloco vá para a IA.
-- Rodar o app exige Postgres (`npm run setup`). Sem worker (`JOBS_WORKER=desligado`) os blocos
+- O dev roda sem Docker; o prod exige Postgres (`npm run ambiente:prod`). Mudança de schema
+  precisa de migração gerada num ambiente com Postgres (Codespaces ou Actions) além do `db push` do dev. Sem worker (`JOBS_WORKER=desligado`) os blocos
   ficam guardados, mas ninguém os transcreve.
 - Custo: com a prévia ligada há duas transcrições em paralelo (prévia e blocos). A latência do
   texto confirmado passa a ser o tamanho do bloco mais a transcrição (alguns segundos).

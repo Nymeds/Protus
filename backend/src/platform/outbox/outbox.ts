@@ -129,6 +129,11 @@ export async function publishRows(
 type Kick = () => void
 let kickDispatcher: Kick = () => undefined
 
+/** Executor local (dev, SQLite) registra aqui como ser acordado. */
+export function registerOutboxKick(kick: Kick) {
+  kickDispatcher = kick
+}
+
 /** Acorda o despachante deste processo logo apos um commit (evita esperar o intervalo). */
 export function kickOutbox() {
   kickDispatcher()

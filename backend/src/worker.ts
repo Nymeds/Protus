@@ -5,7 +5,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env'), quiet: true })
 dotenv.config({ path: path.resolve(__dirname, '../.env'), override: true, quiet: true })
 
 import { startWorkerBackground } from './platform/runtime'
-import { disconnectPrisma } from './lib/prisma'
+import { disconnectPrisma, isSqliteDatabase } from './lib/prisma'
 
 /**
  * Worker separado (`npm run worker`): mesmo codigo da API, sem HTTP. Use com
@@ -16,6 +16,9 @@ const logger = {
 }
 
 async function main() {
+  if (isSqliteDatabase()) {
+    throw new Error('o worker separado exige Postgres. No dev (SQLite) ele ja roda dentro de `npm run dev`.')
+  }
   const worker = await startWorkerBackground(logger)
   console.log('[worker] Fila de tarefas em execucao')
   const shutdown = async () => {

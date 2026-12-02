@@ -2,8 +2,10 @@
 
 [← Voltar ao índice](README.md)
 
-Prisma 6 + Postgres 16. Schema: [backend/prisma/schema.prisma](../../backend/prisma/schema.prisma);
-migrações em [backend/prisma/migrations](../../backend/prisma/migrations).
+Prisma 6, com um schema só ([backend/prisma/schema.prisma](../../backend/prisma/schema.prisma)) e dois bancos:
+**dev** em SQLite (`DATABASE_URL=file:./dev.db`, schema aplicado com `db push`, cópia SQLite do
+schema gerada pelo `prisma.config.ts`) e **prod** em Postgres 16, com migrações em
+[backend/prisma/migrations](../../backend/prisma/migrations).
 Acesso **sempre** via `getPrisma()` ([lib/prisma.ts](../../backend/src/lib/prisma.ts)).
 Após mexer no schema: `npm run db:migrate` (gera e aplica uma migração nova). Nunca edite uma
 migração já aplicada. O banco local sobe com `npm run db:up` (docker compose) e o seed com
@@ -112,7 +114,9 @@ Consultation ─┬─ ConsultationDocument ── ConsultationFieldValue ──
 ## Comandos
 
 ```bash
-npm run db:up         # sobe o Postgres 16 (docker compose)
+npm run db:push       # dev: aplica o schema ao SQLite
+npm run db:reset:dev  # dev: apaga o dev.db e recria com a seed
+npm run db:up         # prod: sobe o Postgres 16 (docker compose)
 npm run db:deploy     # aplica as migrações pendentes
 npm run db:migrate    # cria uma migração nova a partir do schema (desenvolvimento)
 npm run db:seed       # usuário de demonstração e dados fictícios

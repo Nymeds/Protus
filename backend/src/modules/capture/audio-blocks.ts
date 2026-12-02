@@ -120,8 +120,16 @@ export function selectAppendableBlocks(
   now: Date,
   gapWaitMs: number = AUDIO_BLOCK_LIMITS.gapWaitMs
 ): AppendCandidate[] {
+  // A sessão vale pelo seu início mais antigo: um bloco com relógio diferente não pode
+  // tirar a sessão de ordem nem separá-la em duas.
+  const sessionStart = new Map<string, number>()
+  for (const block of blocks) {
+    const current = sessionStart.get(block.captureSessionId)
+    const value = block.sessionStartedAt.getTime()
+    if (current === undefined || value < current) sessionStart.set(block.captureSessionId, value)
+  }
   const ordered = [...blocks].sort((a, b) =>
-    a.sessionStartedAt.getTime() - b.sessionStartedAt.getTime() ||
+    sessionStart.get(a.captureSessionId)! - sessionStart.get(b.captureSessionId)! ||
     a.captureSessionId.localeCompare(b.captureSessionId) ||
     a.sequence - b.sequence
   )

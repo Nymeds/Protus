@@ -1,6 +1,8 @@
-# Prepara o ambiente do zero com scripts/bootstrap.sh (Docker, Postgres 16, .env,
-# dependências, migrações e seed), roda os testes e confere que uma segunda execução
-# não cria nada de novo (idempotência).
+# Duas pipelines, uma por ambiente:
+# - dev: SQLite em arquivo, sem Docker. É o que roda no computador de desenvolvimento
+#   (`npm run dev` já prepara o banco sozinho).
+# - prod: Docker + Postgres 16 com migrações, pg-boss e avisos por LISTEN/NOTIFY, preparados
+#   do zero por scripts/bootstrap.sh. Uma segunda execução confere que nada novo é criado.
 name: Ambiente e testes
 
 on:
@@ -17,8 +19,44 @@ permissions:
   contents: read
 
 jobs:
-  ambiente:
-    name: Preparar ambiente, banco e testes
+  dev:
+    name: Dev (SQLite, sem Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Preparar o banco de dev (Prisma Client, schema e seed)
+        run: npm run ambiente:dev
+
+      - name: Segunda preparação (nada novo pode ser criado)
+        run: |
+          npm run ambiente:dev | tee segunda-execucao.log
+          if grep -E '^  \+ ' segunda-execucao.log; then
+            echo "::error::A preparação do dev deixou de ser idempotente."
+            exit 1
+          fi
+
+      - name: Testes do backend
+        run: |
+          npm test --workspace=backend
+          npm run test:integracao:dev --workspace=backend
+          npm run build --workspace=backend
+
+      - name: Testes do frontend
+        run: |
+          npm run lint --workspace=frontend
+          npm test --workspace=frontend
+
+  prod:
+    name: Prod (Docker + Postgres 16)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

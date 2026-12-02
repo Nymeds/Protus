@@ -66,10 +66,12 @@ after(async () => {
   await disconnectPrisma()
 })
 
+const SESSION_STARTED_AT = new Date(Date.now() - 30_000)
+
 function metadata(sequence: number, audio: Buffer) {
   return {
     captureSessionId: 'cap-integracao-1',
-    sessionStartedAt: new Date(Date.now() - 30_000),
+    sessionStartedAt: SESSION_STARTED_AT,
     sequence,
     startOffsetMs: (sequence - 1) * 5_000,
     durationMs: 5_000,

@@ -108,6 +108,12 @@ test('sessoes de gravacao seguem a ordem de inicio e recomecam a contagem', () =
     block(2, 'transcrito'),
   ], NOW)), ['a-1', 'a-2', 'b-1'])
 
+  // Blocos da mesma sessao com inicio informado diferente continuam juntos e em ordem.
+  assert.deepEqual(ids(selectAppendableBlocks([
+    block(2, 'transcrito', { sessionStartedAt: new Date('2026-12-01T10:59:59.000Z') }),
+    block(1, 'transcrito'),
+  ], NOW)), ['a-1', 'a-2'])
+
   // Sessao anterior com bloco pendente segura a seguinte.
   assert.deepEqual(selectAppendableBlocks([block(1, 'armazenado'), block(1, 'transcrito', second)], NOW), [])
 })
